@@ -22,7 +22,7 @@ def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
-opts = ["--hide-console", "hide-early", "--hidden-import", "pystray._win32"] if WIN else []
+opts = ["--hide-console", "hide-early", "--hidden-import", "pystray._win32"] if WIN else ["--windowed", "--osx-bundle-identifier", "io.github.lqgbw.codexbeacon"]
 run(sys.executable, "-m", "PyInstaller", "--clean", "--noconfirm", "--onedir",
     "--name", "Beacon", *opts, "beacon.py")
 runtime = ROOT / "dist" / "Beacon"
@@ -32,14 +32,15 @@ else:
     stage = ROOT / "build" / "disk"
     stage.mkdir(exist_ok=True)
     contents = stage / "Codex Beacon.app" / "Contents"
-    macos = contents / "MacOS"
-    macos.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(runtime, macos, dirs_exist_ok=True, symlinks=True)
-    exe = macos / "Beacon"
-    with (contents / "Info.plist").open("wb") as f:
-        plistlib.dump(dict(CFBundleExecutable="Beacon", CFBundleName="Codex Beacon",
-            CFBundlePackageType="APPL", CFBundleIdentifier="io.github.lqgbw.codexbeacon",
-            CFBundleShortVersionString="2.2.0", CFBundleVersion="220", LSUIElement=True), f)
+    shutil.copytree(runtime.with_suffix(".app"), contents.parent, dirs_exist_ok=True, symlinks=True)
+    exe = contents / "MacOS" / "Beacon"
+    plist = contents / "Info.plist"
+    with plist.open("rb") as f:
+        info = plistlib.load(f)
+    info.update(CFBundleName="Codex Beacon", CFBundleShortVersionString="2.2.1",
+                CFBundleVersion="221", LSUIElement=True)
+    with plist.open("wb") as f:
+        plistlib.dump(info, f)
     run("codesign", "--force", "--sign", "-", str(contents.parent))
     run("codesign", "--verify", str(contents.parent))
     (stage / "Applications").symlink_to("/Applications")
@@ -50,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix="Beacon packaged QA ") as temp:
     config = json.loads((Path(temp) / "hooks.json").read_text(encoding="utf8"))
     cmd = config["hooks"]["Stop"][-1]["hooks"][0]["command"]
     event = {"hook_event_name":"Stop","session_id":"00000000-0000-4000-8000-000000000002"}
-    run(cmd, shell=True, env=env, input=json.dumps(event), text=True, timeout=30)
+    subprocess.run(cmd, check=True, shell=True, env=env, input=json.dumps(event), text=True, timeout=30)
     with sqlite3.connect(Path(temp) / "beacon/sessions.db") as db:
         assert db.execute("select state from sessions").fetchone() == ("已完成",)
     run(exe, "smoke", env=env, timeout=45)
