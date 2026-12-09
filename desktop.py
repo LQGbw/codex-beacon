@@ -9,7 +9,8 @@ from contextlib import closing
 from pathlib import Path
 from tkinter import ttk
 import uuid
-import pystray
+import sys
+import subprocess
 from PIL import Image, ImageDraw
 
 import beacon
@@ -18,6 +19,14 @@ from questions import Inbox
 BG, PANEL, FG = "#202124", "#303237", "#f6f7fa"
 COLORS = {"鸢尾紫": "#6953ce", "孔雀青": "#068581", "珊瑚红": "#c24e42"}
 STATE = {"已完成": "#37c87c", "等待批准": "#ffbd50", "空闲": "#9ca4ad"}
+
+
+def open_thread(sid):
+    url = "codex://threads/" + str(uuid.UUID(sid))
+    if sys.platform == "darwin":
+        subprocess.Popen(["/usr/bin/open", url])
+    else:
+        os.startfile(url)
 
 
 def approve(event):
@@ -62,8 +71,12 @@ class Desktop:
         self.root = r = tk.Tk()
         r.overrideredirect(True)
         r.attributes("-topmost", True)
-        r.configure(bg="#ff00ff")
-        r.attributes("-transparentcolor", "#ff00ff")
+        surface = "systemTransparent" if sys.platform == "darwin" else "#ff00ff"
+        r.configure(bg=surface)
+        if sys.platform == "darwin":
+            r.attributes("-transparent", True)
+        else:
+            r.attributes("-transparentcolor", surface)
         beacon.DATA.mkdir(parents=True, exist_ok=True)
         self.config_file = beacon.DATA / "appearance.json"
         try:
@@ -77,7 +90,7 @@ class Desktop:
         self.panel_key = None
         self.commands = queue.Queue()
         self.icon_key = None
-        self.canvas = tk.Canvas(r, bg="#ff00ff", highlightthickness=0, height=36)
+        self.canvas = tk.Canvas(r, bg=surface, highlightthickness=0, height=36)
         self.canvas.pack()
         self.canvas.bind("<ButtonPress-1>", self.press)
         self.canvas.bind("<B1-Motion>", self.drag)
@@ -86,12 +99,21 @@ class Desktop:
         for title, fn in [("打开会话列表", self.show_panel), ("隐藏悬浮条", self.hide), ("设置外观", self.settings), ("退出会话灯", self.quit)]:
             self.menu.add_command(label=title, command=fn)
         self.canvas.bind("<Button-3>", lambda e:self.menu.tk_popup(e.x_root,e.y_root))
-        def tray_action(fn):
-            return lambda icon,item:self.commands.put(fn)
-        self.tray = pystray.Icon("CodexBeacon", icon_image("灯塔", COLORS["鸢尾紫"], "#aaa"), "会话灯",
-            pystray.Menu(*[pystray.MenuItem(t,tray_action(f),default=i==0) for i,(t,f) in enumerate([
-                ("打开会话列表",self.show_panel),("显示悬浮条",self.show),("隐藏悬浮条",self.hide),("设置外观",self.settings),("退出会话灯",self.quit)])]))
-        threading.Thread(target=self.tray.run, daemon=True).start()
+        entries = [("打开会话列表", self.show_panel), ("显示悬浮条", self.show),
+                   ("隐藏悬浮条", self.hide), ("设置外观", self.settings), ("退出会话灯", self.quit)]
+        if sys.platform == "darwin":
+            from mac_menu import MacMenu
+            self.canvas.bind("<Button-2>", lambda e:self.menu.tk_popup(e.x_root,e.y_root))
+            self.canvas.bind("<Control-Button-1>", lambda e:self.menu.tk_popup(e.x_root,e.y_root))
+            self.tray = MacMenu(entries)
+        else:
+            import pystray
+            def tray_action(fn):
+                return lambda icon,item:self.commands.put(fn)
+            menu = [pystray.MenuItem(t,tray_action(f),default=i==0) for i,(t,f) in enumerate(entries)]
+            self.tray = pystray.Icon("CodexBeacon", icon_image("灯塔", COLORS["鸢尾紫"], "#aaa"),
+                                     "会话灯", pystray.Menu(*menu))
+            threading.Thread(target=self.tray.run, daemon=True).start()
         self.refresh()
         r.update_idletasks()
         x,y=self.pref.get("pos",(r.winfo_screenwidth()-r.winfo_width()-24,r.winfo_screenheight()-98))
@@ -232,6 +254,9 @@ class Desktop:
         self.populate()
 
     def review(self, sid):
+        if sys.platform == "darwin":
+            open_thread(sid)
+            return
         api = ctypes.windll.user32
         api.FindWindowW.restype = ctypes.c_void_p
         window = api.FindWindowW(None, "会话灯 · 审批 " + sid)
@@ -239,7 +264,7 @@ class Desktop:
             api.ShowWindow(ctypes.c_void_p(window), 9)
             api.SetForegroundWindow(ctypes.c_void_p(window))
         else:
-            os.startfile("codex://threads/" + sid)
+            open_thread(sid)
 
     def populate(self):
         for child in self.panel.winfo_children():
@@ -259,7 +284,7 @@ class Desktop:
             line=tk.Frame(body,bg=PANEL)
             line.pack(fill="x",padx=3,pady=2)
             sid=str(uuid.UUID(row["id"]))
-            tk.Button(line,text="↗",command=lambda s=sid:os.startfile("codex://threads/"+s)).pack(side="right")
+            tk.Button(line,text="↗",command=lambda s=sid:open_thread(s)).pack(side="right")
             if row["state"] == "等待批准":
                 tk.Button(line,text="✓",command=lambda s=sid:self.review(s)).pack(side="right")
             state=f"待回答 {len(row['questions'])}" if row["questions"] else row["state"]
@@ -273,6 +298,12 @@ class Desktop:
 
 
 def start():
+    if sys.platform == "darwin":
+        lock = beacon.claim_mac_instance()
+        if lock is not None:
+            with lock:
+                Desktop().root.mainloop()
+        return
     kernel=ctypes.windll.kernel32
     kernel.CreateMutexW.restype=ctypes.c_void_p
     mutex=kernel.CreateMutexW(None,False,beacon.MUTEX)

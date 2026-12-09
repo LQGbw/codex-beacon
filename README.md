@@ -1,10 +1,10 @@
-﻿# Codex Beacon · 会话灯
+# Codex Beacon · 会话灯
 
 [English](README.en.md) · [版本日志](CHANGELOG.md)
 
-Codex Beacon 是一个独立实现的 Windows 桌面工具，通过 Codex 生命周期钩子在悬浮条和系统托盘展示项目、对话、运行状态及耗时。此版本由 Python、Tk、SQLite 和 pystray 实现。
+Codex Beacon 是一个独立实现的 Windows / macOS 桌面工具，通过 Codex 生命周期钩子在悬浮条和系统托盘展示项目、对话、运行状态及耗时。此版本由 Python、Tk、SQLite 和 pystray 实现。
 
-## 安装与启动
+## Windows 安装与启动
 
 需要 Windows、Python 3.10 或以上（含 Tk 和 Windows Python Launcher）、可使用钩子的 Codex 客户端，以及首次安装依赖时的网络连接。当前发布源码版。
 
@@ -12,6 +12,18 @@ Codex Beacon 是一个独立实现的 Windows 桌面工具，通过 Codex 生命
 2. 从旧版迁移时，先退出旧托盘，避免同时使用两套界面。安装脚本会保留现有的其他钩子，所以旧配置中的处理程序仍可能被 Codex 调用。
 3. 双击 Install.cmd 创建项目独立环境、安装依赖、注册当前用户的钩子并启动。打开新会话，如有信任提示请核对命令。
 4. 日常双击 Start.cmd。右键悬浮条可隐藏或退出；从任务栏通知区域的灯塔图标可重新显示。
+
+## macOS 安装与启动
+
+使用 Apple Silicon 或 Intel Mac，安装带 Tk 的 Python 3.10+（例如 python.org 的 macOS 安装程序）。从仓库下载并解压源码，在终端进入解压后的目录：
+
+```bash
+bash Install.command
+```
+
+首次安装需要网络下载 Pillow 与 PyObjC。安装程序在当前用户目录生成 **~/Applications/Codex Beacon.app**，在 **~/Library/Application Support/Codex Beacon** 保存应用和独立 Python 环境，并为当前用户注册钩子。以后可在 Finder 中打开这个应用。退出旧版本后重新运行安装脚本可更新。当前提供本机生成的启动应用，未提供签名、公证的 DMG。
+
+菜单栏灯塔可打开会话、唤醒悬浮条和退出；悬浮条支持拖动及 Control 点按。审批窗口提供单次确认，点击面板中的审批入口会打开对应 Codex 对话。会话跳转需已安装支持 codex:// 的客户端。新建 Codex 会话后按客户端提示检查钩子。
 
 ## 日常操作
 
@@ -27,7 +39,7 @@ Codex Beacon 是一个独立实现的 Windows 桌面工具，通过 Codex 生命
 
 从安装后收到的事件开始记录，会话摘要和设置保存在 Codex 主目录下的 beacon 文件夹。安装修改 hooks.json 前会备份已有配置。标题和待回答数依赖本机 Codex 的标题索引和会话记录格式。待回答状态是推断值，可能与客户端实时卡片有差异；对话跳转需要已注册 codex:// 协议的桌面端。数据库可能包含本地路径和最近回复，分享前请检查。
 
-目前支持 Windows。macOS 尚无适配或验证。项目独立于 OpenAI。此前的本机原型曾参考 kevinspruill/codex-status；此公开版本使用本仓库中的 Python 实现。
+macOS 原生检查覆盖菜单栏、窗口、单实例及钩子调用；查看仓库 Actions 中的 macOS desktop 运行结果。项目独立于 OpenAI。此前的本机原型曾参考 kevinspruill/codex-status；此公开版本使用本仓库中的 Python 实现。
 
 ## 开发验证
 

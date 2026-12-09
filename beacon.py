@@ -4,6 +4,7 @@ import ctypes
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import sqlite3
 import subprocess
@@ -59,20 +60,23 @@ def install():
     path = HOME / "hooks.json"
     config = json.loads(path.read_text("utf-8-sig")) if path.exists() else {}
     hooks = config.setdefault("hooks", {})
-    command = subprocess.list2cmdline([sys.executable, str(SCRIPT), "hook"])
+    argv = [sys.executable, str(SCRIPT), "hook"]
+    command = subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
     for name in EVENTS:
         groups = hooks.setdefault(name, [])
         for group in groups:
             for handler in group.get("hooks", []):
                 if handler.get("statusMessage") == "Codex Beacon · 本地事件":
-                    handler.update(command=command, commandWindows=command)
+                    handler["command"] = command
+                    if os.name == "nt":
+                        handler["commandWindows"] = command
                     break
             else:
                 continue
             break
         else:
             groups.append({"hooks": [{"type": "command", "command": command,
-                "commandWindows": command, "timeout": 65 if name == "PermissionRequest" else 5,
+                **({"commandWindows": command} if os.name == "nt" else {}), "timeout": 65 if name == "PermissionRequest" else 5,
                 "statusMessage": "Codex Beacon · 本地事件"}]})
     output = json.dumps(config, ensure_ascii=False, indent=2)
     if path.exists():
@@ -84,16 +88,39 @@ def install():
     tmp.replace(path)
 
 
-def hook():
-    event = json.load(sys.stdin)
-    record(event)
-    if event.get("hook_event_name") != "PermissionRequest":
-        return
+def claim_mac_instance():
+    import fcntl
+    DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
+    lock = (DATA / "desktop.lock").open("a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        return None
+    return lock
+
+
+def desktop_running():
+    if sys.platform == "darwin":
+        lock = claim_mac_instance()
+        if lock is None:
+            return True
+        lock.close()
+        return False
     kernel = ctypes.windll.kernel32
     kernel.OpenMutexW.restype = ctypes.c_void_p
     handle = kernel.OpenMutexW(0x100000, False, MUTEX)
     if handle:
         kernel.CloseHandle(ctypes.c_void_p(handle))
+    return bool(handle)
+
+
+def hook():
+    event = json.load(sys.stdin)
+    record(event)
+    if event.get("hook_event_name") != "PermissionRequest":
+        return
+    if desktop_running():
         from desktop import approve
         if approve(event):
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PermissionRequest",

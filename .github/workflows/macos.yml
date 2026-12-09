@@ -1,0 +1,27 @@
+name: macOS desktop
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install and check the application
+        run: |
+          export HOME="$RUNNER_TEMP/Beacon QA"
+          mkdir -p "$HOME"
+          export BEACON_NO_LAUNCH=1
+          bash Install.command
+          plutil -lint "$HOME/Applications/Codex Beacon.app/Contents/Info.plist"
+          PY="$HOME/Library/Application Support/Codex Beacon/venv/bin/python"
+          "$PY" -m unittest -v
+          "$PY" test_mac_desktop.py
