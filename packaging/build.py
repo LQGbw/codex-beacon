@@ -1,4 +1,5 @@
 """Run on the target OS using Python 3.13 and PyInstaller."""
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -37,8 +38,8 @@ else:
     plist = contents / "Info.plist"
     with plist.open("rb") as f:
         info = plistlib.load(f)
-    info.update(CFBundleName="Codex Beacon", CFBundleShortVersionString="2.2.1",
-                CFBundleVersion="221", LSUIElement=True)
+    info.update(CFBundleName="Codex Beacon", CFBundleShortVersionString="2.2.2",
+                CFBundleVersion="222", LSUIElement=True)
     with plist.open("wb") as f:
         plistlib.dump(info, f)
     run("codesign", "--force", "--sign", "-", str(contents.parent))
@@ -52,7 +53,7 @@ with tempfile.TemporaryDirectory(prefix="Beacon packaged QA ") as temp:
     cmd = config["hooks"]["Stop"][-1]["hooks"][0]["command"]
     event = {"hook_event_name":"Stop","session_id":"00000000-0000-4000-8000-000000000002"}
     subprocess.run(cmd, check=True, shell=True, env=env, input=json.dumps(event), text=True, timeout=30)
-    with sqlite3.connect(Path(temp) / "beacon/sessions.db") as db:
+    with closing(sqlite3.connect(Path(temp) / "beacon/sessions.db")) as db:
         assert db.execute("select state from sessions").fetchone() == ("已完成",)
     run(exe, "smoke", env=env, timeout=45)
 if WIN:

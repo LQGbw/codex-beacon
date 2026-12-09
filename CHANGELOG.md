@@ -1,6 +1,6 @@
 # Codex Beacon · 版本迭代日志
 
-## 2.2.1 · 桌面安装包
+## 2.2.2 · 桌面安装包
 
 - 新增 Windows x64 安装程序、Apple Silicon 和 Intel Mac 磁盘映像，均内置 Python。
 - 成品首次启动会注册钩子，发布流程检查打包后的钩子和界面并生成 SHA-256 校验清单。
