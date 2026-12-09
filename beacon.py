@@ -1,0 +1,116 @@
+"""Codex Beacon: local event journal, installer and desktop entry points."""
+import argparse
+import ctypes
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+import uuid
+from contextlib import closing
+
+HOME = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+DATA = HOME / "beacon"
+SCRIPT = Path(__file__).resolve()
+MUTEX = "Local\\CodexBeacon.Python.Desktop"
+EVENTS = {"SessionStart": "会话已开始", "UserPromptSubmit": "思考中",
+          "PreToolUse": "使用工具", "PostToolUse": "处理结果",
+          "PermissionRequest": "等待批准", "Stop": "已完成",
+          "PreCompact": "整理上下文", "PostCompact": "处理结果",
+          "SubagentStart": "执行子任务", "SubagentStop": "处理结果"}
+
+
+def database():
+    DATA.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(DATA / "sessions.db", timeout=3)
+    db.row_factory = sqlite3.Row
+    db.execute("""CREATE TABLE IF NOT EXISTS sessions
+        (id TEXT PRIMARY KEY, cwd TEXT, state TEXT, started REAL,
+         updated REAL, reply TEXT, transcript TEXT)""")
+    return db
+
+
+def record(event):
+    sid = str(uuid.UUID(event["session_id"]))
+    name = event["hook_event_name"]
+    if name not in EVENTS:
+        return
+    now = time.time()
+    state = EVENTS[name]
+    if name == "PreToolUse":
+        state = {"bash": "运行命令", "apply_patch": "编辑文件"}.get(str(event.get("tool_name")).lower(), state)
+    with closing(database()) as db, db:
+        db.execute("""INSERT INTO sessions VALUES(?,?,?,?,?,?,?)
+            ON CONFLICT(id) DO UPDATE SET cwd=coalesce(nullif(excluded.cwd,''),cwd),
+            state=excluded.state, updated=excluded.updated,
+            started=CASE WHEN ?='UserPromptSubmit' THEN excluded.started ELSE started END,
+            reply=coalesce(nullif(excluded.reply,''),reply),
+            transcript=coalesce(nullif(excluded.transcript,''),transcript)""",
+            (sid, event.get("cwd") or "", state, now, now,
+             str(event.get("last_assistant_message") or "")[:16000],
+             event.get("transcript_path") or "", name))
+
+
+def install():
+    HOME.mkdir(parents=True, exist_ok=True)
+    path = HOME / "hooks.json"
+    config = json.loads(path.read_text("utf-8-sig")) if path.exists() else {}
+    hooks = config.setdefault("hooks", {})
+    command = subprocess.list2cmdline([sys.executable, str(SCRIPT), "hook"])
+    for name in EVENTS:
+        groups = hooks.setdefault(name, [])
+        for group in groups:
+            for handler in group.get("hooks", []):
+                if handler.get("statusMessage") == "Codex Beacon · 本地事件":
+                    handler.update(command=command, commandWindows=command)
+                    break
+            else:
+                continue
+            break
+        else:
+            groups.append({"hooks": [{"type": "command", "command": command,
+                "commandWindows": command, "timeout": 65 if name == "PermissionRequest" else 5,
+                "statusMessage": "Codex Beacon · 本地事件"}]})
+    output = json.dumps(config, ensure_ascii=False, indent=2)
+    if path.exists():
+        if json.loads(path.read_text("utf-8-sig")) == config:
+            return
+        shutil.copy2(path, path.with_name("hooks.json.backup-" + str(time.time_ns())))
+    tmp = path.with_name("hooks-" + uuid.uuid4().hex + ".tmp")
+    tmp.write_text(output, encoding="utf8")
+    tmp.replace(path)
+
+
+def hook():
+    event = json.load(sys.stdin)
+    record(event)
+    if event.get("hook_event_name") != "PermissionRequest":
+        return
+    kernel = ctypes.windll.kernel32
+    kernel.OpenMutexW.restype = ctypes.c_void_p
+    handle = kernel.OpenMutexW(0x100000, False, MUTEX)
+    if handle:
+        kernel.CloseHandle(ctypes.c_void_p(handle))
+        from desktop import approve
+        if approve(event):
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PermissionRequest",
+                  "decision": {"behavior": "allow"}}}), flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action", choices=["install", "hook", "start"], default="start", nargs="?")
+    action = parser.parse_args().action
+    if action == "install":
+        install()
+    elif action == "hook":
+        try:
+            hook()
+        except (ValueError, KeyError, OSError, sqlite3.Error):
+            pass
+    else:
+        from desktop import start
+        start()

@@ -1,29 +1,17 @@
-# Codex Beacon
+﻿# Codex Beacon
 
-This repository currently hosts documentation and the changelog. Version 1.0.0 was packaged locally. No public source or release assets are available here yet.
+[简体中文](README.md) · [Changelog](CHANGELOG.md)
 
-[简体中文](README.md)
+An independently implemented Windows system tray and floating status indicator for Codex. It shows the project, a short conversation title, elapsed time, and a badge for inferred unanswered questions and sessions awaiting approval.
 
-Codex Beacon is a Windows x64 system tray companion for Codex. Its floating status indicator shows the project, a short conversation title, the current activity and elapsed time. Open the compact session list to jump to a conversation or review a permission request. The full view adds reply previews and diagnostic details. The current interface is primarily in Chinese.
+## Getting started
 
-### Attention badge and approvals
+Install Python 3.10+ with Tk and the Windows Python Launcher. Download and extract the repository, then run Install.cmd. It creates a local virtual environment, installs pystray and Pillow, backs up existing hook configuration when changed, registers lifecycle handlers and starts the tray. Review hook trust in a fresh Codex session if prompted. Use Start.cmd thereafter. Exit the old tray before switching versions; existing third-party handlers remain registered.
 
-The badge counts unanswered questions plus sessions waiting for permission. Viewing the list does not dismiss them. Question counts are inferred from local session records and can differ from the live client. Answer question cards in the Codex desktop app. For permission requests, review the tool, working directory and arguments before granting one-time approval. Closing the review or letting it expire delegates the decision to Codex.
+Click the floating indicator to see sessions, open a conversation, or inspect pending questions and reply previews. Right-click to hide or exit. Use the tray menu to restore the indicator or change its logo and color. Permission requests display the actual tool arguments; only explicit one-time approval returns an allow decision. Question cards are answered in Codex.
 
-### Supported systems
+## Platform and data
 
-Windows x64 is supported. The application uses WPF and Windows Forms. There is currently no macOS build for Intel or Apple Silicon.
+Windows only. There is no tested macOS release. The Python/Tk application stores settings and SQLite session summaries under the beacon subdirectory of the local Codex home. It reads local title indexes and tracked session records to infer pending questions. Counts may differ from the client. Start a new session after installation to see activity.
 
-### Run or build
-
-Extract the Windows portable package to a permanent folder, exit any existing tray instance, and run `Install.cmd`. Start a fresh Codex session and review hook trust if prompted. Use `Start.cmd` for subsequent launches. Opening a conversation requires a Codex desktop client registered for the `codex://` protocol.
-
-To build on Windows with the .NET 10 SDK, run `.\scripts\publish.ps1`, copy the contents of `packaging` into `artifacts\publish`, then run `Install.cmd` there.
-
-### Data and credits
-
-The tool reads lifecycle hook payloads, the local session title index and tracked session logs. State is stored under the user's Codex home in `statusbar`. Reply previews and diagnostic fields can contain local paths or command text.
-
-Based on [kevinspruill/codex-status](https://github.com/kevinspruill/codex-status). Codex Beacon is an independent customization and is not affiliated with OpenAI.
-
-[Changelog (Chinese)](CHANGELOG.md)
+Run python -m unittest -v for the core regression tests. This is an independent project and is not affiliated with OpenAI.
