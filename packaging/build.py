@@ -1,0 +1,71 @@
+"""Run on the target OS using Python 3.13 and PyInstaller."""
+import hashlib
+import json
+import os
+import platform
+import plistlib
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+os.chdir(ROOT)
+WIN = sys.platform == "win32"
+OUT = ROOT / "out"
+OUT.mkdir(exist_ok=True)
+
+
+def run(*args, **kwargs):
+    return subprocess.run(args, check=True, **kwargs)
+
+
+opts = ["--hide-console", "hide-early", "--hidden-import", "pystray._win32"] if WIN else []
+run(sys.executable, "-m", "PyInstaller", "--clean", "--noconfirm", "--onedir",
+    "--name", "Beacon", *opts, "beacon.py")
+runtime = ROOT / "dist" / "Beacon"
+if WIN:
+    exe = runtime / "Beacon.exe"
+else:
+    stage = ROOT / "build" / "disk"
+    stage.mkdir(exist_ok=True)
+    contents = stage / "Codex Beacon.app" / "Contents"
+    macos = contents / "MacOS"
+    macos.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(runtime, macos, dirs_exist_ok=True, symlinks=True)
+    exe = macos / "Beacon"
+    with (contents / "Info.plist").open("wb") as f:
+        plistlib.dump(dict(CFBundleExecutable="Beacon", CFBundleName="Codex Beacon",
+            CFBundlePackageType="APPL", CFBundleIdentifier="io.github.lqgbw.codexbeacon",
+            CFBundleShortVersionString="2.2.0", CFBundleVersion="220", LSUIElement=True), f)
+    run("codesign", "--force", "--sign", "-", str(contents.parent))
+    run("codesign", "--verify", str(contents.parent))
+    (stage / "Applications").symlink_to("/Applications")
+
+with tempfile.TemporaryDirectory(prefix="Beacon packaged QA ") as temp:
+    env = {**os.environ, "CODEX_HOME": temp}
+    run(exe, "install", env=env)
+    config = json.loads((Path(temp) / "hooks.json").read_text(encoding="utf8"))
+    cmd = config["hooks"]["Stop"][-1]["hooks"][0]["command"]
+    event = {"hook_event_name":"Stop","session_id":"00000000-0000-4000-8000-000000000002"}
+    run(cmd, shell=True, env=env, input=json.dumps(event), text=True, timeout=30)
+    with sqlite3.connect(Path(temp) / "beacon/sessions.db") as db:
+        assert db.execute("select state from sessions").fetchone() == ("已完成",)
+    run(exe, "smoke", env=env, timeout=45)
+if WIN:
+    compiler = Path(os.environ["ProgramFiles(x86)"]) / "Inno Setup 6" / "ISCC.exe"
+    run(str(compiler) if compiler.exists() else "iscc", "packaging/windows.iss")
+    asset = OUT / "CodexBeacon-Windows-x64-Setup.exe"
+    with tempfile.TemporaryDirectory() as temp:
+        dest = Path(temp) / "Installed Beacon"
+        run(asset, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=" + str(dest))
+        assert (dest / "Beacon.exe").is_file()
+else:
+    arch = {"arm64":"arm64", "x86_64":"x64"}[platform.machine()]
+    asset = OUT / f"CodexBeacon-macOS-{arch}.dmg"
+    run("hdiutil", "create", "-ov", "-format", "UDZO", "-volname", "Codex Beacon",
+        "-srcfolder", str(stage), str(asset))
+    run("hdiutil", "verify", str(asset))
+print(asset.name, hashlib.sha256(asset.read_bytes()).hexdigest())

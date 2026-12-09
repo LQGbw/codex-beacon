@@ -60,7 +60,7 @@ def install():
     path = HOME / "hooks.json"
     config = json.loads(path.read_text("utf-8-sig")) if path.exists() else {}
     hooks = config.setdefault("hooks", {})
-    argv = [sys.executable, str(SCRIPT), "hook"]
+    argv = [sys.executable] + ([] if getattr(sys, "frozen", False) else [str(SCRIPT)]) + ["hook"]
     command = subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
     for name in EVENTS:
         groups = hooks.setdefault(name, [])
@@ -86,6 +86,31 @@ def install():
     tmp = path.with_name("hooks-" + uuid.uuid4().hex + ".tmp")
     tmp.write_text(output, encoding="utf8")
     tmp.replace(path)
+
+
+def unregister():
+    """Remove only handlers that point to this executable."""
+    path = HOME / "hooks.json"
+    if not path.exists():
+        return
+    cfg = json.loads(path.read_text("utf-8-sig"))
+    argv = [sys.executable, "hook"]
+    command = subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
+    before = json.dumps(cfg)
+    for groups in cfg.get("hooks", {}).values():
+        for group in list(groups):
+            handlers = group.get("hooks", [])
+            kept = [h for h in handlers if not (h.get("command") == command and
+                    h.get("statusMessage") == "Codex Beacon · 本地事件")]
+            if len(kept) != len(handlers):
+                group["hooks"] = kept
+                if not kept:
+                    groups.remove(group)
+    if before != json.dumps(cfg):
+        shutil.copy2(path, path.with_name("hooks.json.backup-" + str(time.time_ns())))
+        tmp = path.with_name("hooks-" + uuid.uuid4().hex + ".tmp")
+        tmp.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf8")
+        tmp.replace(path)
 
 
 def claim_mac_instance():
@@ -129,15 +154,27 @@ def hook():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["install", "hook", "start"], default="start", nargs="?")
+    parser.add_argument("action", choices=["install", "hook", "start", "smoke", "unregister"], default="start", nargs="?")
     action = parser.parse_args().action
     if action == "install":
         install()
+    elif action == "smoke":
+        from desktop import Desktop
+        app = Desktop()
+        app.show_panel()
+        app.hide()
+        app.show()
+        app.root.after(500, app.quit)
+        app.root.mainloop()
+    elif action == "unregister":
+        unregister()
     elif action == "hook":
         try:
             hook()
         except (ValueError, KeyError, OSError, sqlite3.Error):
             pass
     else:
+        if getattr(sys, "frozen", False):
+            install()
         from desktop import start
         start()
