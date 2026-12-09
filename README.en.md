@@ -1,8 +1,8 @@
-# Codex Beacon
+# Codex Beacon — Desktop status monitor for OpenAI Codex
 
 [简体中文](README.md) · [Changelog](CHANGELOG.md)
 
-An independently implemented Windows tray / macOS menu bar and floating status indicator for Codex. It shows the project, a short conversation title, elapsed time, and a badge for inferred unanswered questions and sessions awaiting approval.
+Track multiple Codex sessions from the Windows system tray or macOS menu bar. A floating status indicator shows the active project, conversation title and elapsed time. Codex hooks surface approval requests, and a badge counts waiting sessions and inferred unanswered questions. Jump back to a conversation directly from the session list.
 
 ## Windows setup
 

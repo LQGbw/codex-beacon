@@ -1,8 +1,10 @@
-# Codex Beacon · 会话灯
+# Codex Beacon 会话灯 · OpenAI Codex 桌面状态监视器
 
 [English](README.en.md) · [版本日志](CHANGELOG.md)
 
-Codex Beacon 是一个独立实现的 Windows / macOS 桌面工具，通过 Codex 生命周期钩子在悬浮条和系统托盘展示项目、对话、运行状态及耗时。此版本由 Python、Tk、SQLite 和 pystray 实现。
+在运行多个 Codex 会话时，怎么知道哪个项目已完成、哪个还在等你批准？Codex Beacon 会话灯通过 Codex hooks，把会话状态、耗时和待处理角标显示在桌面悬浮条上。点击即可跳回对应对话；在 Windows 系统托盘或 macOS 菜单栏中也能打开会话列表。
+
+Codex Beacon is a local OpenAI Codex status monitor for the Windows system tray and macOS menu bar. Track sessions and review approval requests without keeping the chat window in front.
 
 ## Windows 安装与启动
 
