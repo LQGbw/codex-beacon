@@ -7,7 +7,7 @@ import time
 import tkinter as tk
 from contextlib import closing
 from pathlib import Path
-from tkinter import ttk
+from tkinter import font as tkfont, ttk
 import uuid
 import sys
 import subprocess
@@ -240,19 +240,40 @@ class Desktop:
             return
         self.panel=tk.Toplevel(self.root)
         self.panel.title("会话灯")
-        self.panel.attributes("-topmost",True)
-        self.panel.configure(bg=BG)
+        self.panel.overrideredirect(True)
+        self.panel.attributes("-topmost", True)
+        surface = self.canvas.cget("bg")
+        self.panel.configure(bg=surface)
+        if sys.platform == "darwin":
+            self.panel.attributes("-transparent", True)
+        else:
+            self.panel.attributes("-transparentcolor", surface)
+        self.panel.bind("<Escape>", lambda _: self.panel.destroy())
+        self.panel.bind("<FocusOut>", self.dismiss_panel)
         self.populate()
-        self.panel.update_idletasks()
-        x=max(0,min(self.root.winfo_x(), self.root.winfo_screenwidth()-self.panel.winfo_width()))
-        y=max(0,self.root.winfo_y()-self.panel.winfo_height()-4)
-        self.panel.geometry(f"+{x}+{y}")
+        self.panel.focus_force()
 
-    def mode(self):
-        self.pref["full"]=not self.pref.get("full",False)
-        self.save()
-        self.populate()
+    def dismiss_panel(self, event):
+        panel = self.panel
+        if event.widget == panel:
+            def check_focus():
+                if panel.winfo_exists() and panel.focus_displayof() is None:
+                    panel.destroy()
+            panel.after_idle(check_focus)
 
+    def position_panel(self, width, height):
+        r = self.root
+        left = min(max(0,r.winfo_x()), max(0,r.winfo_screenwidth()-width))
+        top = r.winfo_y()-height-4
+        if top < 0:
+            top = min(r.winfo_y()+r.winfo_height()+4, r.winfo_screenheight()-height)
+        self.panel.geometry(f"{width}x{height}+{left}+{max(0,top)}")
+
+    def mode(self, full):
+        if bool(self.pref.get("full")) != full:
+            self.pref["full"] = full
+            self.save()
+            self.populate()
     def review(self, sid):
         if sys.platform == "darwin":
             open_thread(sid)
@@ -269,33 +290,95 @@ class Desktop:
     def populate(self):
         for child in self.panel.winfo_children():
             child.destroy()
-        full=self.pref.get("full",False)
-        ttk.Button(self.panel,text="切到简洁" if full else "切到完整",command=self.mode).pack(anchor="e")
-        canvas=tk.Canvas(self.panel,width=410 if full else 285,height=min(350,max(46,len(self.rows)*(84 if full else 36))),bg=BG,highlightthickness=0)
-        scroll=ttk.Scrollbar(self.panel,orient="vertical",command=canvas.yview)
-        scroll.pack(side="right",fill="y")
-        canvas.config(yscrollcommand=scroll.set)
-        canvas.pack(fill="both",expand=True)
-        body=tk.Frame(canvas,bg=BG)
-        canvas.create_window(0,0,window=body,anchor="nw",width=410 if full else 285)
-        if not self.rows:
-            tk.Label(body,text="等待新的 Codex 会话",bg=BG,fg=FG).pack(pady=8)
-        for row in self.rows:
-            line=tk.Frame(body,bg=PANEL)
-            line.pack(fill="x",padx=3,pady=2)
-            sid=str(uuid.UUID(row["id"]))
-            tk.Button(line,text="↗",command=lambda s=sid:open_thread(s)).pack(side="right")
-            if row["state"] == "等待批准":
-                tk.Button(line,text="✓",command=lambda s=sid:self.review(s)).pack(side="right")
-            state=f"待回答 {len(row['questions'])}" if row["questions"] else row["state"]
-            tk.Label(line,text=state,bg=PANEL,fg="#a4e2c9").pack(side="right")
-            title=" · ".join(filter(None,[row["project"],row["title"]]))
-            tk.Label(line,text=title,anchor="w",bg=PANEL,fg=FG).pack(fill="x")
-            if full:
-                tk.Label(body,text=" · ".join(row["questions"]) or row["reply"] or row["cwd"],wraplength=385,justify="left",bg=BG,fg=FG).pack(anchor="w",padx=6)
-        body.update_idletasks()
-        canvas.config(scrollregion=canvas.bbox("all"))
+        full = bool(self.pref.get("full"))
+        unit = self.panel.winfo_fpixels("1i") / 96
+        def px(value):
+            return max(1, round(value * unit))
 
+        family = "PingFang SC" if sys.platform == "darwin" else "Microsoft YaHei UI"
+        font = tkfont.Font(family=family, size=-px(12))
+        bold = tkfont.Font(family=family, size=-px(12), weight="bold")
+        width = px(344 if full and self.rows else 264)
+        shell = tk.Canvas(self.panel, bg=self.canvas.cget("bg"), highlightthickness=0)
+        shell.pack(fill="both", expand=True)
+        shell.fonts = (font, bold)
+        body = tk.Canvas(shell, width=width-px(16), bg=BG, highlightthickness=0)
+        inner = width-px(16)
+
+        def rounded(canvas, x, y, w, h, radius, fill, outline="", tags=()):
+            r = min(radius, h/2, w/2)
+            points = (x+r,y,x+w-r,y,x+w,y,x+w,y+r,x+w,y+h-r,x+w,y+h,
+                      x+w-r,y+h,x+r,y+h,x,y+h,x,y+h-r,x,y+r,x,y)
+            return canvas.create_polygon(points, smooth=True, splinesteps=20,
+                                         fill=fill, outline=outline, tags=tags)
+
+        def action(canvas, tag, callback):
+            canvas.tag_bind(tag, "<Button-1>", lambda _: callback())
+            canvas.tag_bind(tag, "<Enter>", lambda _: canvas.configure(cursor="hand2"))
+            canvas.tag_bind(tag, "<Leave>", lambda _: canvas.configure(cursor=""))
+
+        def fit(text, space):
+            if font.measure(text) <= space and bold.measure(text) <= space:
+                return text
+            lo, hi = 0, len(text)
+            while lo < hi:
+                mid = (lo+hi+1)//2
+                if bold.measure(text[:mid]+"…") <= space:
+                    lo = mid
+                else:
+                    hi = mid-1
+            return text[:lo]+"…"
+
+        y = 0
+        if not self.rows:
+            body.create_text(px(8),px(14),anchor="w",text="等待新的 Codex 会话",
+                             fill="#bdc1c6",font=font)
+            y = px(28)
+        for i, row in enumerate(self.rows):
+            sid = str(uuid.UUID(row["id"]))
+            card = f"card{i}"
+            top = y
+            middle = y+px(16)
+            right = inner-px(4)
+            for symbol, callback in [("↗", open_thread), ("✓", self.review)]:
+                if symbol == "✓" and row["state"] != "等待批准":
+                    continue
+                tag = f"{i}{symbol}"
+                rounded(body,right-px(24),y+px(4),px(23),px(24),px(7),"#373a40",tags=tag)
+                body.create_text(right-px(12),middle,text=symbol,fill=FG,font=bold,tags=tag)
+                action(body,tag,lambda fn=callback,s=sid:fn(s))
+                right -= px(27)
+            state = f"待回答 {len(row['questions'])}" if row["questions"] else row["state"]
+            body.create_text(right-px(2),middle,anchor="e",text=state,fill="#9dddc8",font=font)
+            title = " · ".join(filter(None,[row["project"],row["title"]]))
+            body.create_text(px(7),middle,anchor="w",text=fit(title,right-font.measure(state)-px(16)),fill=FG,font=bold)
+            y += px(32)
+            if full:
+                detail = "\n".join(row["questions"]) or row["reply"] or row["cwd"]
+                if detail:
+                    item = body.create_text(px(8),y,anchor="nw",width=inner-px(16),
+                                            text=detail,fill="#cfd3d8",font=font)
+                    y = body.bbox(item)[3]+px(8)
+            rounded(body,0,top,inner,y-top,px(9),"#2a2c30",tags=card)
+            body.tag_lower(card)
+            y += px(3)
+
+        visible = min(y,px(250 if full else 204))
+        height = px(40)+visible
+        rounded(shell,1,1,width-2,height-2,px(14),BG,"#515458")
+        for i,label in enumerate(("简洁","完整")):
+            x = px(8+i*46)
+            tag = f"tab{i}"
+            rounded(shell,x,px(7),px(42),px(22),px(11),"#365b53" if i==full else "#292b2e",tags=tag)
+            shell.create_text(x+px(21),px(18),text=label,font=font,fill=FG,tags=tag)
+            action(shell,tag,lambda mode=bool(i):self.mode(mode))
+        shell.create_text(width-px(18),px(17),text="×",font=bold,fill="#bdc1c6",tags="close")
+        action(shell,"close",self.panel.destroy)
+        body.configure(height=visible,scrollregion=(0,0,inner,y),yscrollincrement=px(12))
+        shell.create_window(px(8),px(33),window=body,anchor="nw")
+        if y > visible:
+            body.bind("<MouseWheel>", lambda e: body.yview_scroll(-1 if e.delta>0 else 1,"units"))
+        self.position_panel(width,height)
 
 def start():
     if sys.platform == "darwin":

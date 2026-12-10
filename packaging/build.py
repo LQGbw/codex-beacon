@@ -38,8 +38,8 @@ else:
     plist = contents / "Info.plist"
     with plist.open("rb") as f:
         info = plistlib.load(f)
-    info.update(CFBundleName="Codex Beacon", CFBundleShortVersionString="2.2.2",
-                CFBundleVersion="222", LSUIElement=True)
+    info.update(CFBundleName="Codex Beacon", CFBundleShortVersionString="2.2.3",
+                CFBundleVersion="223", LSUIElement=True)
     with plist.open("wb") as f:
         plistlib.dump(info, f)
     run("codesign", "--force", "--sign", "-", str(contents.parent))
