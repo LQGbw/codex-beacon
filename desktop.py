@@ -15,6 +15,13 @@ from PIL import Image, ImageDraw
 
 import beacon
 from questions import Inbox
+from activity import Activity, merge
+
+if sys.platform == "win32":
+    try:
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    except AttributeError:
+        ctypes.windll.user32.SetProcessDPIAware()
 
 BG, PANEL, FG = "#202124", "#303237", "#f6f7fa"
 COLORS = {"鸢尾紫": "#6953ce", "孔雀青": "#068581", "珊瑚红": "#c24e42"}
@@ -83,6 +90,7 @@ class Desktop:
             self.pref = json.loads(self.config_file.read_text("utf8"))
         except (OSError, ValueError):
             self.pref = {}
+        self.activity = Activity(beacon.HOME)
         self.inbox = Inbox(beacon.HOME)
         self.names, self.rows = {}, []
         self.name_stamp = None
@@ -193,11 +201,12 @@ class Desktop:
                 self.name_stamp=stamp
             with closing(beacon.database()) as db:
                 self.rows=[dict(r) for r in db.execute("SELECT * FROM sessions ORDER BY updated DESC")]
+            self.rows = merge(self.rows, self.activity.recent())
             for r in self.rows:
                 r["questions"]=self.inbox.pending(r["id"],r["transcript"])
                 r["title"]=self.names.get(r["id"],"")
                 r["project"]=Path(r["cwd"]).name or "Codex"
-            self.rows.sort(key=lambda r:(r["state"]=="等待批准",bool(r["questions"]),r["state"]!="已完成",r["updated"]),reverse=True)
+            self.rows.sort(key=lambda r:(r["state"]=="等待批准",bool(r["questions"]),r["state"] not in ("已完成","已中断"),r["updated"]),reverse=True)
             self.draw()
             key=(self.pref.get("full"),[(r["id"],r["updated"],r["title"],r["questions"]) for r in self.rows])
             if self.panel is not None and self.panel.winfo_exists() and self.panel_key!=key:
@@ -210,24 +219,31 @@ class Desktop:
         row=self.rows[0] if self.rows else None
         state=row["state"] if row else "空闲"
         color=STATE.get(state,"#6da6ff")
-        text="Codex · 空闲"
+        text="Codex · 等待会话"
         if row:
             name=row["title"]
             label=row["project"]+(" · "+name[:3]+("…" if len(name)>3 else "") if name else "")
-            seconds=int(max(0,(row["updated"] if state=="已完成" else time.time())-row["started"]))
-            text=f"{label} | {state} | 耗时 {seconds//60:02}:{seconds%60:02}"
+            seconds=int(max(0,(row["updated"] if state in ("已完成","已中断") else time.time())-row["started"]))
+            text=f"{label} | {state}"
+            if row["started"]:
+                text += f" | 耗时 {seconds//60:02}:{seconds%60:02}"
         count=sum(len(r["questions"])+(r["state"]=="等待批准") for r in self.rows)
         c=self.canvas
         c.delete("all")
-        text_id=c.create_text(24,19,anchor="w",text=text,font=("Microsoft YaHei UI",10,"bold"),fill=FG)
-        width=c.bbox(text_id)[2]+12
-        c.config(width=width+(8 if count else 0))
-        c.create_line(16,19,width-16,19,width=31,fill=BG,capstyle="round")
+        scale = self.root.winfo_fpixels("1i") / 96
+        if sys.platform == "win32" and hasattr(ctypes.windll.user32, "GetDpiForWindow"):
+            scale = (ctypes.windll.user32.GetDpiForWindow(self.root.winfo_id()) or 96) / 96
+        def px(value):
+            return max(1, round(value * scale))
+        text_id=c.create_text(px(24),px(19),anchor="w",text=text,font=("Microsoft YaHei UI",-px(14),"bold"),fill=FG)
+        width=c.bbox(text_id)[2]+px(12)
+        c.config(width=width+(px(8) if count else 0),height=px(36))
+        c.create_line(px(16),px(19),width-px(16),px(19),width=px(31),fill=BG,capstyle="round")
         c.tag_raise(text_id)
-        c.create_oval(10,15,18,23,fill=color,outline="")
+        c.create_oval(px(10),px(15),px(18),px(23),fill=color,outline="")
         if count:
-            c.create_oval(width-12,0,width+7,19,fill="#c63448",outline="")
-            c.create_text(width-2,9,text=str(count) if count<100 else "99+",fill="white",font=("Segoe UI",8,"bold"))
+            c.create_oval(width-px(12),0,width+px(7),px(19),fill="#c63448",outline="")
+            c.create_text(width-px(2),px(9),text=str(count) if count<100 else "99+",fill="white",font=("Segoe UI",-px(11),"bold"))
         key=(self.pref.get("标志","灯塔"),COLORS.get(self.pref.get("底色"),COLORS["鸢尾紫"]),color)
         if self.icon_key!=key:
             self.tray.icon=icon_image(*key)

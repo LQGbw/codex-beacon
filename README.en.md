@@ -22,6 +22,6 @@ On an Intel or Apple Silicon Mac, install Python 3.10+ with Tk (for example the 
 
 ## Platform and data
 
-The Python/Tk application stores settings and SQLite session summaries under the beacon subdirectory of the local Codex home. It reads local title indexes and tracked session records to infer pending questions. Counts may differ from the client. Start a new session after installation to see activity.
+The Python/Tk application stores settings and SQLite session summaries under the beacon subdirectory of the local Codex home. It restores recent activity from local session logs even when no hook has arrived. It reads local title indexes and tracked session records to infer pending questions. Counts may differ from the client. Start a new session after installation to see activity.
 
 Run python -m unittest -v for the core regression tests. This is an independent project and is not affiliated with OpenAI.
