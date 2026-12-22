@@ -20,6 +20,10 @@ Click the floating indicator to see sessions, open a conversation, or inspect pe
 
 On an Intel or Apple Silicon Mac, install Python 3.10+ with Tk (for example the python.org installer), extract this repository, and run `bash Install.command` from its directory. This builds a local launcher at `~/Applications/Codex Beacon.app`, installs the dependencies under the current user, registers hooks and opens the app. The launcher depends on the installed Python environment. Use the macOS menu bar to show or hide the indicator. The review shortcut opens the conversation on macOS. See the macOS desktop workflow for native checks.
 
+## Session filtering
+
+By default, Beacon shows main conversations updated in the last 24 hours, including active and pending work and up to five recently finished sessions. Temporary exec sessions and subagents are filtered. Toggle history from the floating-bar context menu or the tray menu. Missing titles show a short session ID. Conversation links use the full ID.
+
 ## Platform and data
 
 The Python/Tk application stores settings and SQLite session summaries under the beacon subdirectory of the local Codex home. It restores recent activity from local session logs even when no hook has arrived. It reads local title indexes and tracked session records to infer pending questions. Counts may differ from the client. Start a new session after installation to see activity.

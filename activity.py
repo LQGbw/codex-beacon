@@ -33,14 +33,14 @@ class Activity:
                     with closing(sqlite3.connect(index.as_uri()+"?mode=ro", uri=True, timeout=0.1)) as db:
                         recent = db.execute("SELECT updated_at, rollout_path FROM threads "
                                             "WHERE archived=0 AND updated_at>=? "
-                                            "ORDER BY updated_at DESC LIMIT 32", (now-86400,))
+                                            "ORDER BY updated_at DESC LIMIT 256", (now-86400,))
                         for stamp, filename in recent:
                             path = Path(filename).resolve()
                             if path.is_relative_to(self.root.resolve()) and path.match("rollout-*.jsonl"):
                                 candidates.append((stamp, path))
                 except (sqlite3.Error, ValueError, OSError, TypeError):
                     pass
-            self.paths = list(dict.fromkeys(p.resolve() for _, p in sorted(candidates, reverse=True)))[:32]
+            self.paths = list(dict.fromkeys(p.resolve() for _, p in sorted(candidates, reverse=True)))
             self.cache = {p: v for p, v in self.cache.items() if p in self.paths}
             self.scan_after = now + 5
         rows = []
@@ -62,7 +62,7 @@ class Activity:
             if not offset or size < offset:
                 meta = json.loads(stream.readline())["payload"]
                 sid = str(UUID(meta["id"]))
-                if isinstance(meta.get("source"), dict) or not path.name.endswith(sid + ".jsonl"):
+                if isinstance(meta.get("source"), dict) or meta.get("source") == "exec" or not path.name.endswith(sid + ".jsonl"):
                     self.cache[path] = (size, None)
                     return
                 row = dict(id=sid, cwd=meta.get("cwd") or "", started=0, updated=0,

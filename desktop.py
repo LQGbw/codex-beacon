@@ -16,6 +16,7 @@ from PIL import Image, ImageDraw
 import beacon
 from questions import Inbox
 from activity import Activity, merge
+from session_list import SessionList
 
 if sys.platform == "win32":
     try:
@@ -90,6 +91,7 @@ class Desktop:
             self.pref = json.loads(self.config_file.read_text("utf8"))
         except (OSError, ValueError):
             self.pref = {}
+        self.session_list = SessionList(beacon.HOME)
         self.activity = Activity(beacon.HOME)
         self.inbox = Inbox(beacon.HOME)
         self.names, self.rows = {}, []
@@ -104,11 +106,11 @@ class Desktop:
         self.canvas.bind("<B1-Motion>", self.drag)
         self.canvas.bind("<ButtonRelease-1>", self.release)
         self.menu = tk.Menu(r, tearoff=False)
-        for title, fn in [("打开会话列表", self.show_panel), ("隐藏悬浮条", self.hide), ("设置外观", self.settings), ("退出会话灯", self.quit)]:
+        for title, fn in [("打开会话列表", self.show_panel), ("隐藏悬浮条", self.hide), ("显示 / 收起历史会话", self.history), ("设置外观", self.settings), ("退出会话灯", self.quit)]:
             self.menu.add_command(label=title, command=fn)
         self.canvas.bind("<Button-3>", lambda e:self.menu.tk_popup(e.x_root,e.y_root))
         entries = [("打开会话列表", self.show_panel), ("显示悬浮条", self.show),
-                   ("隐藏悬浮条", self.hide), ("设置外观", self.settings), ("退出会话灯", self.quit)]
+                   ("隐藏悬浮条", self.hide), ("显示 / 收起历史会话", self.history), ("设置外观", self.settings), ("退出会话灯", self.quit)]
         if sys.platform == "darwin":
             from mac_menu import MacMenu
             self.canvas.bind("<Button-2>", lambda e:self.menu.tk_popup(e.x_root,e.y_root))
@@ -173,6 +175,12 @@ class Desktop:
         self.tray.stop()
         self.root.destroy()
 
+    def history(self):
+        self.pref["history"] = not self.pref.get("history", False)
+        self.save()
+        self.panel_key = None
+        self.show_panel()
+
     def settings(self):
         win=tk.Toplevel(self.root)
         win.title("会话灯 · 外观")
@@ -203,10 +211,10 @@ class Desktop:
                 self.rows=[dict(r) for r in db.execute("SELECT * FROM sessions ORDER BY updated DESC")]
             self.rows = merge(self.rows, self.activity.recent())
             for r in self.rows:
-                r["questions"]=self.inbox.pending(r["id"],r["transcript"])
-                r["title"]=self.names.get(r["id"],"")
+                r["questions"]=self.inbox.pending(r["id"],r["transcript"]) if self.session_list.is_main(r) else []
+                r["title"]=self.names.get(r["id"]) or "未命名对话 · " + r["id"][:6]
                 r["project"]=Path(r["cwd"]).name or "Codex"
-            self.rows.sort(key=lambda r:(r["state"]=="等待批准",bool(r["questions"]),r["state"] not in ("已完成","已中断"),r["updated"]),reverse=True)
+            self.rows = self.session_list.select(self.rows, self.pref.get("history", False))
             self.draw()
             key=(self.pref.get("full"),[(r["id"],r["updated"],r["title"],r["questions"]) for r in self.rows])
             if self.panel is not None and self.panel.winfo_exists() and self.panel_key!=key:
