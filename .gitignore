@@ -1,3 +1,10 @@
 .venv/
 __pycache__/
 *.pyc
+
+# Native build outputs and local-only working files
+**/bin/
+**/obj/
+**/artifacts/
+Codex Beacon/
+.firecrawl/

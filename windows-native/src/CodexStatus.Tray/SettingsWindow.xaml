@@ -1,0 +1,43 @@
+<Window x:Class="CodexStatus.Tray.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="会话灯设置"
+        Width="520"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterScreen">
+    <Border Padding="18" Background="#F8FAFC">
+        <StackPanel>
+            <TextBlock Text="会话灯设置" FontSize="18" FontWeight="SemiBold" Foreground="#0F172A" />
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <TextBlock Text="托盘标志" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="Logo" SelectedValuePath="Tag" Width="82">
+                    <ComboBoxItem Tag="beacon">灯塔</ComboBoxItem><ComboBoxItem Tag="spark">星芒</ComboBoxItem>
+                </ComboBox>
+                <TextBlock Text="底色" VerticalAlignment="Center" Margin="18,0,8,0"/>
+                <ComboBox x:Name="Accent" SelectedValuePath="Tag" Width="88">
+                    <ComboBoxItem Tag="indigo">鸢尾紫</ComboBoxItem><ComboBoxItem Tag="teal">孔雀青</ComboBoxItem><ComboBoxItem Tag="coral">珊瑚红</ComboBoxItem>
+                </ComboBox>
+            </StackPanel>
+            <UniformGrid Columns="2" Margin="0,14,0,0">
+                <CheckBox x:Name="ShowFloatingPillCheckBox" Content="Show floating pill" Margin="0,0,12,8" />
+                <CheckBox x:Name="AlwaysOnTopCheckBox" Content="Always on top" Margin="0,0,0,8" />
+                <CheckBox x:Name="PlaySoundOnDoneCheckBox" Content="Play sound on done" Margin="0,0,12,8" />
+                <CheckBox x:Name="PlaySoundOnApprovalCheckBox" Content="Play sound on approval" Margin="0,0,0,8" />
+                <CheckBox x:Name="HideCommandTextCheckBox" Content="Hide command text" Margin="0,0,12,8" />
+                <CheckBox x:Name="RedactSecretsCheckBox" Content="Redact secrets" Margin="0,0,0,8" />
+                <CheckBox x:Name="StartWithWindowsCheckBox" Content="Start with Windows" Margin="0,0,12,8" />
+            </UniformGrid>
+
+            <TextBlock Text="Codex home path" FontWeight="SemiBold" Margin="0,12,0,4" />
+            <TextBox x:Name="CodexHomePathTextBox" MinWidth="460" />
+            <TextBlock Text="State directory" FontWeight="SemiBold" Margin="0,12,0,4" />
+            <TextBox x:Name="StateDirectoryTextBox" MinWidth="460" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="Open state folder" MinWidth="118" Margin="0,0,8,0" Click="OnOpenStateFolder" />
+                <Button Content="Reinstall hooks" MinWidth="112" Margin="0,0,8,0" Click="OnReinstallHooks" />
+                <Button Content="保存" MinWidth="82" Click="OnSave" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

@@ -4,13 +4,24 @@
 
 Codex Beacon 是 Windows 和 macOS 上的 Codex 桌面会话助手。同时开着多个对话时，看一眼悬浮条，就能知道哪个项目还在运行、哪个在等你处理。单击悬浮条打开会话列表，可查看最近回复、跟踪待回答问题和审批请求，再用右侧箭头跳回对应对话。
 
-## 下载安装
+## 版本与下载
 
-[Windows x64 (.exe)](https://github.com/LQGbw/codex-beacon/releases/latest/download/CodexBeacon-Windows-x64-Setup.exe) · [Mac Apple Silicon (.dmg)](https://github.com/LQGbw/codex-beacon/releases/latest/download/CodexBeacon-macOS-arm64.dmg) · [Mac Intel (.dmg)](https://github.com/LQGbw/codex-beacon/releases/latest/download/CodexBeacon-macOS-x64.dmg)
+| 版本 | 平台 | 功能与下载 |
+|---|---|---|
+| **Windows 原生版 2.2.9** | Windows x64，WPF | 保留紧凑悬浮条；新增已读同步、已读收起，修复旧未读导致列表增加。[下载便携包](https://github.com/LQGbw/codex-beacon/releases/download/windows-v2.2.9/CodexBeacon-Windows-Native-x64.zip) · [源码与说明](windows-native/README.md) |
+| Python 跨平台版 2.2.5 | Windows、Mac Apple Silicon / Intel | 会话状态、跳转、审批和回复预览；尚未移植已读同步。[版本下载](https://github.com/LQGbw/codex-beacon/releases/tag/v2.2.5) |
+
+原生版完整解压后，退出旧会话灯，首次运行 `Install.cmd`，以后运行 `Start.cmd`。内置 .NET 运行时，无需安装开发环境。原生版源码在 `windows-native/`，仓库根目录的安装脚本仍对应 Python 版。
+
+原生版默认只保留近 24 小时会话，已结束记录最多 5 条；已读且已结束、没有待处理操作的对话自动收起。运行中及待处理的近期会话保留。旧未读标记不会突破时间和数量限制。后台持续检查已追踪主对话，新活动更新会话时间后重新参与筛选。没有历史入口，旧对话直接回 Codex 查看。
+
+## Python 跨平台版下载安装
+
+[Windows x64 (.exe)](https://github.com/LQGbw/codex-beacon/releases/download/v2.2.5/CodexBeacon-Windows-x64-Setup.exe) · [Mac Apple Silicon (.dmg)](https://github.com/LQGbw/codex-beacon/releases/download/v2.2.5/CodexBeacon-macOS-arm64.dmg) · [Mac Intel (.dmg)](https://github.com/LQGbw/codex-beacon/releases/download/v2.2.5/CodexBeacon-macOS-x64.dmg)
 
 安装包内置 Python。Windows 双击安装程序。Mac 请按芯片选择版本，打开磁盘映像，把 Codex Beacon 拖入「应用程序」后启动。首次启动会注册钩子，新开一个 Codex 会话即可查看状态。安装包未使用商业代码签名，Mac 版未经 Apple 公证。
 
-## Windows 从源码安装
+## Python Windows 版从源码安装
 
 需要 Windows、Python 3.10 或以上（含 Tk 和 Windows Python Launcher）、可使用钩子的 Codex 客户端，以及首次安装依赖时的网络连接。
 
@@ -31,7 +42,7 @@ bash Install.command
 
 菜单栏灯塔可打开会话、唤醒悬浮条和退出；悬浮条支持拖动及 Control 点按。审批窗口提供单次确认，点击面板中的审批入口会打开对应 Codex 对话。会话跳转需已安装支持 codex:// 的客户端。新建 Codex 会话后按客户端提示检查钩子。
 
-## 会话筛选
+## Python 跨平台版会话筛选
 
 默认只显示近 24 小时有更新的主对话，保留活动和待处理会话，以及最多 5 条最近完成记录。临时命令行 exec 执行和子任务会过滤。右键悬浮条或使用托盘菜单中的「显示 / 收起历史会话」可切换历史主对话。缺少标题时会显示短会话 ID，跳转始终绑定完整 ID。
 
@@ -49,8 +60,10 @@ bash Install.command
 
 除钩子事件外，还会读取近 24 小时有活动的本机会话记录以恢复状态，会话摘要和设置保存在 Codex 主目录下的 beacon 文件夹。安装修改 hooks.json 前会备份已有配置。标题和待回答数依赖本机 Codex 的标题索引和会话记录格式。待回答状态是推断值，可能与客户端实时卡片有差异；对话跳转需要已注册 codex:// 协议的桌面端。数据库可能包含本地路径和最近回复，分享前请检查。
 
-macOS 原生检查覆盖菜单栏、窗口、单实例及钩子调用；查看仓库 Actions 中的 macOS desktop 运行结果。项目独立于 OpenAI。此前的本机原型曾参考 kevinspruill/codex-status；此公开版本使用本仓库中的 Python 实现。
+macOS 原生检查覆盖菜单栏、窗口、单实例及钩子调用；查看仓库 Actions 中的 macOS desktop 运行结果。项目独立于 OpenAI。仓库根目录是 Python 独立实现；`windows-native/` 是基于 [kevinspruill/codex-status](https://github.com/kevinspruill/codex-status) 定制的 Windows 原生实现，保留来源说明。
 
 ## 开发验证
 
 在仓库根目录运行 python -m unittest -v。beacon.py 负责钩子和存储，desktop.py 负责界面与审批，questions.py 识别异步问题及答复。
+
+Windows 原生版验证：`dotnet test windows-native/CodexStatus.sln -c Release`。打包运行 `windows-native/scripts/package.ps1`，或查看 Windows native Actions。

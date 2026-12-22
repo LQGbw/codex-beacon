@@ -1,0 +1,6 @@
+Codex Beacon · 会话灯 · Windows x64
+
+完整解压到打算长期保留的位置。若原版或开发版托盘正在运行，先从托盘菜单退出。首次双击 Install.cmd 注册当前用户的状态与单次批准钩子并启动。新建 Codex 会话，如出现钩子信任提示，请核对后确认。以后使用 Start.cmd；移动目录后请重新运行 Install.cmd。
+桌面悬浮条显示项目、状态和耗时。点击进入简洁或完整模式。跳转需要安装 Codex 桌面端。
+源码基于 https://github.com/kevinspruill/codex-status ，本地中文定制版。
+源码构建：在 Windows 安装 .NET 10 SDK，运行 scripts\publish.ps1，将 packaging 内的文件复制到 artifacts\publish 即可使用。
