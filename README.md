@@ -16,7 +16,7 @@
 | 本轮耗时 | 仅有实时接口时不显示，因为接口不能提供准确的本轮开始时间。 |
 | 精准跳转、已读同步、直接审批、回复预览 | Antigravity 尚不支持；需回 Antigravity 操作。Codex 原有功能保留。 |
 
-仅通过本机回环接口读取会话；连接令牌只在内存中使用，不写入状态或日志。读取失败时不会把失败解释为“已完成”，已有钩子记录仍可能保留到过期，因此界面不是后台进程存活证明。此接入不包含在 Python／Mac 2.2.5 中。
+仅通过本机回环接口读取会话；连接令牌只在内存中使用，不写入状态或日志。读取失败时不会把失败解释为“已完成”，已有钩子记录仍可能保留到过期，因此界面不是后台进程存活证明。此接入不包含在 Python／Mac 2.3.1 中。
 
 Codex Beacon 是 Windows 和 macOS 上的 Codex 桌面会话助手。同时开着多个对话时，看一眼悬浮条，就能知道哪个项目还在运行、哪个在等你处理。单击悬浮条打开会话列表，可查看最近回复、跟踪待回答问题和审批请求，再用右侧箭头跳回对应对话。
 
@@ -25,15 +25,25 @@ Codex Beacon 是 Windows 和 macOS 上的 Codex 桌面会话助手。同时开�
 | 版本 | 平台 | 功能与下载 |
 |---|---|---|
 | **Windows 原生版 2.3.0** | Windows x64，WPF | 保留紧凑悬浮条与 Codex 已读管理；新增 Antigravity 状态接入预览。[下载便携包](https://github.com/LQGbw/codex-beacon/releases/download/windows-v2.3.0/CodexBeacon-Windows-Native-x64.zip) · [源码与说明](windows-native/README.md) |
-| Python 跨平台版 2.2.5 | Windows、Mac Apple Silicon / Intel | 会话状态、跳转、审批和回复预览；尚未移植已读同步。[版本下载](https://github.com/LQGbw/codex-beacon/releases/tag/v2.2.5) |
+| Python 跨平台版 2.3.1 | Windows、Mac Apple Silicon / Intel | 会话状态、跳转、审批入口、回复预览，以及 Codex 已读同步和自动收起。[版本下载](https://github.com/LQGbw/codex-beacon/releases/tag/v2.3.1) |
 
 原生版完整解压后，退出旧会话灯，首次运行 `Install.cmd`，以后运行 `Start.cmd`。内置 .NET 运行时，无需安装开发环境。原生版源码在 `windows-native/`，仓库根目录的安装脚本仍对应 Python 版。
 
 原生版默认只保留近 24 小时会话，已结束记录最多 5 条；已读且已结束、没有待处理操作的对话自动收起。运行中及待处理的近期会话保留。旧未读标记不会突破时间和数量限制。后台持续检查已追踪主对话，新活动更新会话时间后重新参与筛选。没有历史入口，旧对话直接回 Codex 查看。
 
+## Mac 已读管理（2.3.1）
+
+Mac Apple Silicon 和 Intel 版新增与 Codex 同步的未读蓝点、右侧信封“标记已读”和已读完成自动收起。打开列表本身不会标为已读。后台每轮检查间隔约 3 秒，包含已收起的已追踪主对话；新活动刷新时间后重新参与筛选。运行中、待批准和待回答会话保留，默认近 24 小时、最多 5 条完成记录，旧未读不会扩大范围。
+
+需要本机 Codex 支持 `thread/readState/update` 实验接口。不支持或暂时断开时，保留有限近期列表，不把未知当成已读。点击时使用 revision 校验；若对话已经更新，等待刷新后重新点击，程序不会盲目重试写入。程序优先查找 `/Applications` 或 `~/Applications` 中的 Codex／ChatGPT 应用内置运行程序，也支持 `BEACON_CODEX_PATH` 指定路径。
+
+退出旧会话灯后，用新的 `.dmg` 替换应用并启动；原有本地设置和会话记录保留，旧“历史”设置不再生效。源码安装也可重新运行 `Install.command`，已修复状态模块漏拷贝。macOS 界面继续使用自身实现，功能同步不代表与 WPF 像素一致。Antigravity 尚未移植。
+
+自动测试覆盖 RPC 编码、版本冲突、列表规则和 Mac 界面／安装检查；真实 Mac 上与已登录 Codex 的端到端已读联动仍需用户环境验证。
+
 ## Python 跨平台版下载安装
 
-[Windows x64 (.exe)](https://github.com/LQGbw/codex-beacon/releases/download/v2.2.5/CodexBeacon-Windows-x64-Setup.exe) · [Mac Apple Silicon (.dmg)](https://github.com/LQGbw/codex-beacon/releases/download/v2.2.5/CodexBeacon-macOS-arm64.dmg) · [Mac Intel (.dmg)](https://github.com/LQGbw/codex-beacon/releases/download/v2.2.5/CodexBeacon-macOS-x64.dmg)
+[Windows x64 (.exe)](https://github.com/LQGbw/codex-beacon/releases/download/v2.3.1/CodexBeacon-Windows-x64-Setup.exe) · [Mac Apple Silicon (.dmg)](https://github.com/LQGbw/codex-beacon/releases/download/v2.3.1/CodexBeacon-macOS-arm64.dmg) · [Mac Intel (.dmg)](https://github.com/LQGbw/codex-beacon/releases/download/v2.3.1/CodexBeacon-macOS-x64.dmg)
 
 安装包内置 Python。Windows 双击安装程序。Mac 请按芯片选择版本，打开磁盘映像，把 Codex Beacon 拖入「应用程序」后启动。首次启动会注册钩子，新开一个 Codex 会话即可查看状态。安装包未使用商业代码签名，Mac 版未经 Apple 公证。
 
@@ -60,7 +70,7 @@ bash Install.command
 
 ## Python 跨平台版会话筛选
 
-默认只显示近 24 小时有更新的主对话，保留活动和待处理会话，以及最多 5 条最近完成记录。临时命令行 exec 执行和子任务会过滤。右键悬浮条或使用托盘菜单中的「显示 / 收起历史会话」可切换历史主对话。缺少标题时会显示短会话 ID，跳转始终绑定完整 ID。
+默认只显示近 24 小时有更新的主对话，保留活动和待处理会话，以及最多 5 条最近完成记录。临时命令行 exec 执行和子任务会过滤。已读且结束、无待处理问题的对话自动收起；没有历史入口，旧对话直接回 Codex 查看。缺少标题时会显示短会话 ID，跳转始终绑定完整 ID。
 
 ## 日常操作
 

@@ -33,7 +33,7 @@ class SessionList:
         except (OSError, ValueError, TypeError):
             return True
 
-    def select(self, rows, history=False, now=None):
+    def select(self, rows, now=None, receipts=None):
         now = time.time() if now is None else now
         unique = {}
         for original in rows:
@@ -43,21 +43,24 @@ class SessionList:
             expired = now - row["updated"] > DAY
             if expired and row["state"] not in FINISHED:
                 row.update(state="长时间未更新", questions=[])
-            if expired and not history:
+            if expired:
                 continue
             previous = unique.get(row["id"])
             if previous is None or row["updated"] > previous["updated"]:
                 unique[row["id"]] = row
         ordered = sorted(unique.values(), key=lambda r: r["updated"], reverse=True)
-        if not history:
-            completed = 0
-            selected = []
-            for row in ordered:
-                finished = row["state"] in FINISHED and not row.get("questions")
-                if finished:
-                    completed += 1
-                if not finished or completed <= 5:
-                    selected.append(row)
-            ordered = selected
+        completed = 0
+        selected = []
+        for row in ordered:
+            value = (receipts or {}).get(row["id"])
+            row["unread"] = value.get("unread") if value else None
+            finished = row["state"] in FINISHED and not row.get("questions")
+            if finished and row["unread"] is False:
+                continue
+            if finished:
+                completed += 1
+            if not finished or completed <= 5:
+                selected.append(row)
+        ordered = selected
         return sorted(ordered, key=lambda r: (r["state"] == "等待批准", bool(r.get("questions")),
                       r["state"] not in FINISHED | {"长时间未更新"}, r["updated"]), reverse=True)

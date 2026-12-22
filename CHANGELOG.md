@@ -1,5 +1,15 @@
 # Codex Beacon · 版本迭代日志
 
+## Python／Mac 2.3.1 · Codex 已读管理同步
+
+- Mac Apple Silicon、Intel 及共享 Python Windows 实现新增 Codex 未读蓝点、标记已读和已读完成自动收起。
+- 后台检查已收起的已追踪主对话；新活动后重新参与筛选。保留 24 小时／5 条完成记录限制，移除历史入口。
+- 通过 app-server 使用 UTF-8 JSON-RPC 与 revision 校验；失败不自动重试写入，未知状态不当成已读。
+- 支持 Mac Codex／ChatGPT 应用内置运行程序发现及 BEACON_CODEX_PATH 配置；接口不可用时保留有限近期列表。
+- 修复 Mac 源码安装漏拷贝 activity、session_list 模块，加入 read_state；同步应用版本号。
+- 新增协议与筛选测试、Mac 信封操作和已安装应用启动检查。真实 Mac 已登录客户端联动尚需用户环境验证。
+- 此版本不含 Antigravity；Windows WPF 原生版仍为 windows-v2.3.0。
+
 ## Windows 原生版 2.3.0 · Antigravity 接入预览
 
 - 新增 Antigravity 桌面端本地实时读取：启动恢复已有主对话，每轮检查间隔约 3 秒，显示真实标题及运行／空闲状态。

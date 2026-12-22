@@ -25,3 +25,4 @@ jobs:
           PY="$HOME/Library/Application Support/Codex Beacon/venv/bin/python"
           "$PY" -m unittest -v
           "$PY" test_mac_desktop.py
+          "$PY" "$HOME/Library/Application Support/Codex Beacon/beacon.py" smoke

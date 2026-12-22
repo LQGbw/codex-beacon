@@ -7,7 +7,7 @@ import time
 import tkinter as tk
 from contextlib import closing
 from pathlib import Path
-from tkinter import font as tkfont, ttk
+from tkinter import font as tkfont, ttk, messagebox
 import uuid
 import sys
 import subprocess
@@ -17,6 +17,7 @@ import beacon
 from questions import Inbox
 from activity import Activity, merge
 from session_list import SessionList
+from read_state import ReadStateMonitor
 
 if sys.platform == "win32":
     try:
@@ -92,6 +93,8 @@ class Desktop:
         except (OSError, ValueError):
             self.pref = {}
         self.session_list = SessionList(beacon.HOME)
+        self.receipts, self.read_busy = {}, set()
+        self.read_monitor = ReadStateMonitor(beacon.HOME)
         self.activity = Activity(beacon.HOME)
         self.inbox = Inbox(beacon.HOME)
         self.names, self.rows = {}, []
@@ -106,11 +109,11 @@ class Desktop:
         self.canvas.bind("<B1-Motion>", self.drag)
         self.canvas.bind("<ButtonRelease-1>", self.release)
         self.menu = tk.Menu(r, tearoff=False)
-        for title, fn in [("打开会话列表", self.show_panel), ("隐藏悬浮条", self.hide), ("显示 / 收起历史会话", self.history), ("设置外观", self.settings), ("退出会话灯", self.quit)]:
+        for title, fn in [("打开会话列表", self.show_panel), ("隐藏悬浮条", self.hide), ("设置外观", self.settings), ("退出会话灯", self.quit)]:
             self.menu.add_command(label=title, command=fn)
         self.canvas.bind("<Button-3>", lambda e:self.menu.tk_popup(e.x_root,e.y_root))
         entries = [("打开会话列表", self.show_panel), ("显示悬浮条", self.show),
-                   ("隐藏悬浮条", self.hide), ("显示 / 收起历史会话", self.history), ("设置外观", self.settings), ("退出会话灯", self.quit)]
+                   ("隐藏悬浮条", self.hide), ("设置外观", self.settings), ("退出会话灯", self.quit)]
         if sys.platform == "darwin":
             from mac_menu import MacMenu
             self.canvas.bind("<Button-2>", lambda e:self.menu.tk_popup(e.x_root,e.y_root))
@@ -172,14 +175,32 @@ class Desktop:
         self.save()
 
     def quit(self):
+        self.read_monitor.close()
         self.tray.stop()
         self.root.destroy()
 
-    def history(self):
-        self.pref["history"] = not self.pref.get("history", False)
-        self.save()
-        self.panel_key = None
-        self.show_panel()
+    def mark_read(self, sid):
+        value = self.receipts.get(sid)
+        if not value or not value["unread"] or sid in self.read_busy:
+            return
+        self.read_busy.add(sid)
+        self.read_monitor.mark_read(sid, value["revision"])
+        if self.panel is not None and self.panel.winfo_exists():
+            self.populate()
+
+    def read_events(self):
+        while not self.read_monitor.events.empty():
+            kind, sid, value = self.read_monitor.events.get_nowait()
+            if kind in ("receipt", "marked"):
+                self.receipts[sid] = value
+                if kind == "marked":
+                    self.read_busy.discard(sid)
+            elif kind == "unavailable":
+                self.receipts.clear()
+            elif kind == "error":
+                self.read_busy.discard(sid)
+                self.receipts.pop(sid, None)
+                messagebox.showinfo("会话灯 · 已读状态", value, parent=self.root)
 
     def settings(self):
         win=tk.Toplevel(self.root)
@@ -196,6 +217,7 @@ class Desktop:
 
     def refresh(self):
         try:
+            self.read_events()
             index=beacon.HOME/"session_index.jsonl"
             if index.exists() and index.stat().st_mtime_ns!=self.name_stamp:
                 stamp=index.stat().st_mtime_ns
@@ -214,9 +236,11 @@ class Desktop:
                 r["questions"]=self.inbox.pending(r["id"],r["transcript"]) if self.session_list.is_main(r) else []
                 r["title"]=self.names.get(r["id"]) or "未命名对话 · " + r["id"][:6]
                 r["project"]=Path(r["cwd"]).name or "Codex"
-            self.rows = self.session_list.select(self.rows, self.pref.get("history", False))
+            # Include hidden tracked main conversations in background read-state checks.
+            self.read_monitor.track(r["id"] for r in self.rows if self.session_list.is_main(r))
+            self.rows = self.session_list.select(self.rows, receipts=self.receipts)
             self.draw()
-            key=(self.pref.get("full"),[(r["id"],r["updated"],r["title"],r["questions"]) for r in self.rows])
+            key=(self.pref.get("full"),[(r["id"],r["updated"],r["title"],r["questions"],r["unread"],r["id"] in self.read_busy) for r in self.rows])
             if self.panel is not None and self.panel.winfo_exists() and self.panel_key!=key:
                 self.populate()
             self.panel_key=key
@@ -364,8 +388,10 @@ class Desktop:
             top = y
             middle = y+px(16)
             right = inner-px(4)
-            for symbol, callback in [("↗", open_thread), ("✓", self.review)]:
+            for symbol, callback in [("↗", open_thread), ("✓", self.review), ("✉", self.mark_read)]:
                 if symbol == "✓" and row["state"] != "等待批准":
+                    continue
+                if symbol == "✉" and (row.get("unread") is not True or sid in self.read_busy):
                     continue
                 tag = f"{i}{symbol}"
                 rounded(body,right-px(24),y+px(4),px(23),px(24),px(7),"#373a40",tags=tag)
@@ -375,7 +401,11 @@ class Desktop:
             state = f"待回答 {len(row['questions'])}" if row["questions"] else row["state"]
             body.create_text(right-px(2),middle,anchor="e",text=state,fill="#9dddc8",font=font)
             title = " · ".join(filter(None,[row["project"],row["title"]]))
-            body.create_text(px(7),middle,anchor="w",text=fit(title,right-font.measure(state)-px(16)),fill=FG,font=bold)
+            left = px(7)
+            if row.get("unread") is True:
+                body.create_oval(left,middle-px(3),left+px(6),middle+px(3),fill="#3986ff",outline="")
+                left += px(11)
+            body.create_text(left,middle,anchor="w",text=fit(title,right-font.measure(state)-left-px(9)),fill=FG,font=bold)
             y += px(32)
             if full:
                 detail = "\n".join(row["questions"]) or row["reply"] or row["cwd"]

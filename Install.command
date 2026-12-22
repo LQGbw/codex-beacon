@@ -8,7 +8,7 @@ app="$HOME/Applications/Codex Beacon.app"
 mkdir -p "$base" "$app/Contents/MacOS"
 "$python" -m venv "$base/venv"
 "$base/venv/bin/python" -m pip install -r requirements.txt
-for module in beacon desktop questions mac_menu; do
+for module in beacon desktop questions mac_menu activity session_list read_state; do
     install -m 644 "$module.py" "$base/$module.py"
 done
 cat > "$app/Contents/Info.plist" <<'PLIST'
@@ -18,8 +18,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>io.github.lqgbw.codexbeacon</string>
 <key>CFBundleExecutable</key><string>Beacon</string>
 <key>CFBundleName</key><string>Codex Beacon</string>
-<key>CFBundleShortVersionString</key><string>2.1.0</string>
-<key>CFBundleVersion</key><string>210</string>
+<key>CFBundleShortVersionString</key><string>2.3.1</string>
+<key>CFBundleVersion</key><string>231</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
