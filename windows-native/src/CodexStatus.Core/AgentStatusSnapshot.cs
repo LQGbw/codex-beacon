@@ -4,6 +4,12 @@ public sealed class AgentStatusSnapshot
 {
     public int SchemaVersion { get; set; } = SchemaVersions.Current;
     public string Source { get; set; } = "codex";
+    public string Provider { get; set; } = "codex";
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string ConversationKey => Provider + ":" + SessionId;
+    public string? Title { get; set; }
+    public string[] PendingQuestions { get; set; } = [];
+    public string? PendingQuestionCallId { get; set; }
     public string Backend { get; set; } = "hooks";
     public string SessionId { get; set; } = "unknown";
     public string? TurnId { get; set; }
@@ -32,6 +38,10 @@ public sealed class AgentStatusSnapshot
     {
         SchemaVersion = SchemaVersion,
         Source = Source,
+        Provider = Provider,
+        Title = Title,
+        PendingQuestions = [.. PendingQuestions],
+        PendingQuestionCallId = PendingQuestionCallId,
         Backend = Backend,
         SessionId = SessionId,
         TurnId = TurnId,

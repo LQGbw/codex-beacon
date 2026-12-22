@@ -38,7 +38,7 @@ public sealed class CodexReadStateClient : IAsyncDisposable
         {
             await client.CallAsync("initialize", new
             {
-                clientInfo = new { name = "codex_beacon", version = "2.2.9" },
+                clientInfo = new { name = "codex_beacon", version = "2.3.0" },
                 capabilities = new { experimentalApi = true }
             });
             await process.StandardInput.WriteLineAsync("{\"method\":\"initialized\",\"params\":{}}");

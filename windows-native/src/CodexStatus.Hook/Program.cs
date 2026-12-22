@@ -2,6 +2,47 @@ using System.Text;
 using System.Text.Json;
 using CodexStatus.Core;
 
+if (args is ["--install-antigravity"])
+{
+    try
+    {
+        AntigravityHookInstaller.Install(AntigravityHookInstaller.DefaultConfigPath, Environment.ProcessPath!);
+        Console.WriteLine("Antigravity 状态钩子已安装。");
+        return 0;
+    }
+    catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
+}
+
+if (args is ["--antigravity"])
+{
+    Console.InputEncoding = Encoding.UTF8;
+    try
+    {
+        var agSettings = SettingsStore.Load();
+        var directory = Path.Combine(agSettings.StateDirectory, "antigravity");
+        using var doc = JsonDocument.Parse((await Console.In.ReadToEndAsync()).TrimStart('\uFEFF'));
+        var input = doc.RootElement;
+        if (!input.TryGetProperty("conversationId", out var value)
+            || value.ValueKind != JsonValueKind.String || !Guid.TryParseExact(value.GetString(), "D", out var id)) return 0;
+        var path = StateFileNames.GetSessionPath(directory, id.ToString("D"));
+        // Serialize events for one conversation, avoiding lost question/answer transitions.
+        using var mutex = new System.Threading.Mutex(false, @"Local\CodexBeacon.Antigravity." + id.ToString("N"));
+        bool acquired;
+        try { acquired = mutex.WaitOne(TimeSpan.FromSeconds(2)); }
+        catch (System.Threading.AbandonedMutexException) { acquired = true; }
+        if (!acquired) return 0;
+        try
+        {
+            var row = AntigravityHookReducer.Reduce(input, AtomicJsonFile.Read<AgentStatusSnapshot>(path));
+            if (row is not null) AtomicJsonFile.Write(path, row);
+        }
+        finally { mutex.ReleaseMutex(); }
+    }
+    catch (Exception) { /* Monitoring must not change the agent's permission or execution flow. */ }
+    finally { Console.WriteLine("{}"); }
+    return 0;
+}
+
 if (args is ["--install"])
 {
     try

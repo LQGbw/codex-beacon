@@ -46,11 +46,12 @@ internal sealed class SessionTitles
 
     public string Label(AgentStatusSnapshot session, bool compact = false)
     {
-        var project = session.RepoName ?? PathHelpers.GetRepoName(session.Cwd) ?? "Codex";
+        var project = session.RepoName ?? PathHelpers.GetRepoName(session.Cwd) ?? (session.Provider == "antigravity" ? "Antigravity" : "Codex");
         if (compact) project = Shorten(project, 12);
-        if (!_names.TryGetValue(session.SessionId, out var title))
+        string? title = session.Provider == "antigravity" ? session.Title : _names.GetValueOrDefault(session.SessionId);
+        if (string.IsNullOrWhiteSpace(title))
             title = "未命名对话 · " + session.SessionId[..Math.Min(6, session.SessionId.Length)];
-        return project + " · " + (compact ? Shorten(title, 3) : title);
+        return (compact && session.Provider == "antigravity" ? "A · " : "") + project + " · " + (compact ? Shorten(title, 3) : title);
     }
 
     private static string Shorten(string value, int limit)

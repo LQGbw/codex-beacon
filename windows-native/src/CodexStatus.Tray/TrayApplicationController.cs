@@ -19,11 +19,39 @@ internal sealed class TrayApplicationController : IDisposable
     private DispatcherTimer? _pollTimer;
     private DispatcherTimer? _elapsedTimer;
     private FloatingPillWindow? _pillWindow;
+    private readonly AntigravityLiveClient _antigravity = new();
+    private List<AgentStatusSnapshot> _antigravityLive = [];
+    private bool _readingAntigravity;
+    private DateTime _nextAntigravity;
+    private async void RefreshAntigravity()
+    {
+        if (_disposed || _readingAntigravity || DateTime.UtcNow < _nextAntigravity) return;
+        _readingAntigravity = true;
+        try { _antigravityLive = await _antigravity.ReadAsync(); }
+        catch (Exception) { _antigravityLive = []; }
+        finally { _readingAntigravity = false; _nextAntigravity = DateTime.UtcNow.AddSeconds(3); }
+    }
     private readonly QuestionIndex _questionIndex = new();
     private Dictionary<string, string[]> _questions = new();
-    private Dictionary<string, string[]> VisibleQuestions => _effectiveStatus.Sessions
-        .Where(s => s.State != AgentDisplayState.Stale && _questions.ContainsKey(s.SessionId))
-        .ToDictionary(s => s.SessionId, s => _questions[s.SessionId]);
+    private Dictionary<string, string[]> AllQuestions
+    {
+        get
+        {
+            var questions = new Dictionary<string, string[]>(_questions);
+            foreach (var row in _rawStatus.Sessions.Where(s => s.Provider == "antigravity" && s.PendingQuestions.Length > 0))
+                questions[row.ConversationKey] = row.PendingQuestions;
+            return questions;
+        }
+    }
+    private Dictionary<string, string[]> VisibleQuestions
+    {
+        get
+        {
+            var questions = AllQuestions;
+            return _effectiveStatus.Sessions.Where(s => s.State != AgentDisplayState.Stale && questions.ContainsKey(s.ConversationKey))
+                .ToDictionary(s => s.ConversationKey, s => questions[s.ConversationKey]);
+        }
+    }
     private readonly SessionTitles _titles = new();
     private readonly SessionSelection _selection = new();
     private readonly Dictionary<string, ReadReceipt?> _receipts = new(StringComparer.OrdinalIgnoreCase);
@@ -49,15 +77,15 @@ internal sealed class TrayApplicationController : IDisposable
                     _receipts.Clear();
                     _readHome = _settings.CodexHomePath;
                 }
-                var candidates = _selection.Candidates(_rawStatus.Sessions, _readHome);
+                var candidates = _selection.Candidates(_rawStatus.Sessions, _readHome).Where(s => s.Provider == "codex").ToList();
                 if (candidates.Count > 0)
                 {
                     _readClient ??= await CodexReadStateClient.ConnectAsync(_readHome, cancellationToken: _readLifetime.Token);
                     foreach (var session in candidates)
                     {
                         if (_disposed) return;
-                        try { _receipts[session.SessionId] = await _readClient.ReadAsync(session.SessionId); }
-                        catch (ReadStateRequestException) { _receipts[session.SessionId] = null; }
+                        try { _receipts[session.ConversationKey] = await _readClient.ReadAsync(session.SessionId); }
+                        catch (ReadStateRequestException) { _receipts[session.ConversationKey] = null; }
                     }
                 }
             }
@@ -92,7 +120,7 @@ internal sealed class TrayApplicationController : IDisposable
         {
             if (_disposed || _readClient is null) throw new IOException("已读接口暂不可用，请稍后重试。");
             var receipt = await _readClient.MarkReadAsync(id, revision);
-            _receipts[id] = receipt;
+            _receipts["codex:" + id] = receipt;
             _effectiveStatus = BuildEffectiveStatus(_rawStatus);
             UpdateUi();
             return receipt;
@@ -279,6 +307,16 @@ internal sealed class TrayApplicationController : IDisposable
             return;
         }
 
+        // Provider files live in separate stores; IDs can safely overlap.
+        _rawStatus.Sessions.AddRange(StatusAggregator.Aggregate(Path.Combine(_settings.StateDirectory, "antigravity"))
+            .Sessions.Where(s => s.Provider == "antigravity"));
+        foreach (var live in _antigravityLive)
+        {
+            var hook = _rawStatus.Sessions.FirstOrDefault(s => s.ConversationKey == live.ConversationKey);
+            _rawStatus.Sessions.RemoveAll(s => s.ConversationKey == live.ConversationKey);
+            _rawStatus.Sessions.Add(AntigravitySessionMerge.Merge(live, hook));
+        }
+        RefreshAntigravity();
         _effectiveStatus = BuildEffectiveStatus(_rawStatus);
         _titles.Refresh(_settings.CodexHomePath);
         RefreshQuestions();
@@ -288,7 +326,7 @@ internal sealed class TrayApplicationController : IDisposable
     private AggregatedStatus BuildEffectiveStatus(AggregatedStatus status)
     {
         var now = DateTimeOffset.UtcNow;
-        var sessions = _selection.Select(status.Sessions, _settings, _questions, now, _receipts);
+        var sessions = _selection.Select(status.Sessions, _settings, AllQuestions, now, _receipts);
         var copy = new AggregatedStatus
         {
             SchemaVersion = status.SchemaVersion,
@@ -503,7 +541,7 @@ internal sealed class TrayApplicationController : IDisposable
             lines.Add(location);
         }
 
-        lines.Add(FormatElapsed(primary, showPrefix: true));
+        if (primary.Backend != "live-api") lines.Add(FormatElapsed(primary, showPrefix: true));
         if (status.Sessions.Count > 1)
         {
             lines.Add($"{status.ActiveCount} active, {status.WaitingApprovalCount} waiting approval");

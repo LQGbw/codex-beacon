@@ -20,6 +20,7 @@ internal sealed class QuestionIndex
         var root = Path.GetFullPath(Path.Combine(home, "sessions")).TrimEnd('\\') + "\\";
         foreach (var session in sessions)
         {
+            if (session.Provider != "codex") continue;
             try
             {
                 var path = session.Metadata?.GetValueOrDefault("transcriptPath");
@@ -43,7 +44,7 @@ internal sealed class QuestionIndex
                         cursor.Offset = end;
                     }
                 }
-                if (cursor.Questions.Count > 0) result[session.SessionId] = cursor.Questions.Values.ToArray();
+                if (cursor.Questions.Count > 0) result[session.ConversationKey] = cursor.Questions.Values.ToArray();
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }

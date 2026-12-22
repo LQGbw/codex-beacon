@@ -8,6 +8,7 @@ public sealed class SessionSelection
 
     private bool IsMain(AgentStatusSnapshot session, string home)
     {
+        if (session.Provider == "antigravity") return true;
         if (session.Source == "exec") return false;
         var filename = session.Metadata?.GetValueOrDefault("transcriptPath");
         if (string.IsNullOrWhiteSpace(filename)) return true;
@@ -41,7 +42,7 @@ public sealed class SessionSelection
     }
 
     public List<AgentStatusSnapshot> Candidates(IEnumerable<AgentStatusSnapshot> sessions, string home) =>
-        sessions.GroupBy(s => s.SessionId, StringComparer.OrdinalIgnoreCase)
+        sessions.GroupBy(s => s.ConversationKey, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.MaxBy(s => s.UpdatedAt)!).Where(s => IsMain(s, home))
             .OrderByDescending(s => s.UpdatedAt).ToList();
 
@@ -54,7 +55,7 @@ public sealed class SessionSelection
         int completed = 0;
         foreach (var original in Candidates(sessions, settings.CodexHomePath))
         {
-            var receipt = receipts?.GetValueOrDefault(original.SessionId);
+            var receipt = original.Provider == "codex" ? receipts?.GetValueOrDefault(original.ConversationKey) : null;
             var age = now - original.UpdatedAt;
             bool expired = age > TimeSpan.FromMinutes(Math.Max(1, settings.StaleAfterMinutes));
             // An old unread marker is not new activity. Keep the existing recency boundary.
@@ -66,18 +67,19 @@ public sealed class SessionSelection
                 row.WaitingOnApproval = false;
             }
             bool needsAction = row.WaitingOnApproval || row.State == AgentDisplayState.WaitingForApproval
-                || (!expired && questions.TryGetValue(row.SessionId, out var prompts) && prompts.Length > 0);
+                || (!expired && questions.TryGetValue(row.ConversationKey, out var prompts) && prompts.Length > 0);
             bool running = StatusAggregator.IsActive(row) && row.State != AgentDisplayState.Unknown;
             if (receipt?.Unread == false && !running && !needsAction) continue;
             // Read receipts narrow the recent list; they must not expand it into history.
-            if (!needsAction && row.State is AgentDisplayState.Done or AgentDisplayState.Failed)
+            if (!needsAction && (row.State is AgentDisplayState.Done or AgentDisplayState.Failed
+                || (row.Provider == "antigravity" && row.State == AgentDisplayState.Idle)))
             {
                 if (++completed > 5) continue;
             }
             visible.Add(row);
         }
         return visible.OrderByDescending(s => s.WaitingOnApproval || s.State == AgentDisplayState.WaitingForApproval)
-            .ThenByDescending(s => questions.ContainsKey(s.SessionId) && s.State != AgentDisplayState.Stale)
+            .ThenByDescending(s => questions.ContainsKey(s.ConversationKey) && s.State != AgentDisplayState.Stale)
             .ThenByDescending(StatusAggregator.IsActive).ThenByDescending(s => s.UpdatedAt).ToList();
     }
 }

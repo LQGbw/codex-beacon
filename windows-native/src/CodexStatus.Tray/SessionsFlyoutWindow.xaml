@@ -32,8 +32,8 @@
                         <Border BorderBrush="#45474A" BorderThickness="0,0,0,1" Padding="6,2" Background="#2A2C30" CornerRadius="10" Margin="0,0,0,2">
                             <StackPanel>
                                 <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="3,0,0,0"><Button Width="24" Height="26" Content="&#xE8C3;" ToolTip="{Binding ReadTooltip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="标为已读" IsEnabled="{Binding CanMarkRead}" Click="MarkRead" Style="{StaticResource IconAction}"/>
-                                        <Button Width="26" Height="26" Margin="0" Content="&#xE8A7;" ToolTip="打开对话" AutomationProperties.Name="打开对话" IsEnabled="{Binding CanOpen}" Click="OpenThread" Style="{StaticResource IconAction}"/>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="3,0,0,0"><Button Width="24" Height="26" Content="&#xE8C3;" ToolTip="{Binding ReadTooltip}" Visibility="{Binding ReadActionVisibility}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="标为已读" IsEnabled="{Binding CanMarkRead}" Click="MarkRead" Style="{StaticResource IconAction}"/>
+                                        <Button Width="26" Height="26" Margin="0" Content="&#xE8A7;" ToolTip="{Binding OpenTooltip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="打开对话" IsEnabled="{Binding CanOpen}" Click="OpenThread" Style="{StaticResource IconAction}"/>
                                         <Button Width="26" Height="26" Margin="0" Content="&#xE73E;" ToolTip="查看待批准操作" AutomationProperties.Name="查看待批准操作" Click="ShowApproval" Foreground="#9DDDC8">
                                             <Button.Style><Style TargetType="Button" BasedOn="{StaticResource IconAction}">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -42,6 +42,7 @@
                                         </Button>
                                     </StackPanel>
                                     <TextBlock DockPanel.Dock="Right" Text="{Binding State}" VerticalAlignment="Center" Foreground="#9DDDC8" Margin="3,0,0,0"/>
+                                    <Border DockPanel.Dock="Left" Width="14" Height="14" CornerRadius="4" Background="#42454D" Margin="0,0,4,0" VerticalAlignment="Center" ToolTip="{Binding ProviderName}"><TextBlock Text="{Binding ProviderMark}" FontSize="10" Foreground="#D9E3FA" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                                     <Ellipse DockPanel.Dock="Left" Width="6" Height="6" Fill="#438BFF" Margin="0,0,5,0" VerticalAlignment="Center" ToolTip="Codex 有未读消息" AutomationProperties.Name="未读">
                                         <Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsUnread}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Ellipse.Style>
                                     </Ellipse>

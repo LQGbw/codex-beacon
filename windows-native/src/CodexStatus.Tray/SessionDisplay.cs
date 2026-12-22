@@ -6,6 +6,7 @@ internal static class SessionDisplay
 {
     public static string Name(AgentDisplayState state) => state switch
     {
+        AgentDisplayState.Running => "运行中",
         AgentDisplayState.Idle => "空闲",
         AgentDisplayState.SessionStarted => "会话已开始",
         AgentDisplayState.Thinking => "思考中",
@@ -18,6 +19,7 @@ internal static class SessionDisplay
         AgentDisplayState.SearchingWeb => "搜索网页",
         AgentDisplayState.Compacting => "整理上下文",
         AgentDisplayState.WaitingForApproval => "等待你批准",
+        AgentDisplayState.WaitingForInput => "等待你回答",
         AgentDisplayState.ProcessingResult => "处理结果",
         AgentDisplayState.Done => "已完成",
         AgentDisplayState.Failed => "失败",

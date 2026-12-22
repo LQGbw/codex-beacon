@@ -117,7 +117,7 @@ public partial class FloatingPillWindow : Window
     {
         var parts = new List<string> { label, SessionDisplay.Name(primary.State) };
         if (status.WaitingApprovalCount > 1) parts.Add($"{status.WaitingApprovalCount} 项待批准");
-        if (settings.ShowElapsedTime && primary.State is not (AgentDisplayState.Idle or AgentDisplayState.Stale))
+        if (settings.ShowElapsedTime && primary.Backend != "live-api" && primary.State is not (AgentDisplayState.Idle or AgentDisplayState.Stale))
             parts.Add("耗时 " + FormatElapsed(primary));
         return string.Join(" | ", parts);
     }

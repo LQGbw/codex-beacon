@@ -57,16 +57,16 @@ public sealed class SessionSelectionTests
         var now = DateTimeOffset.UtcNow;
         var settings = new CodexStatusSettings();
         var row = new AgentStatusSnapshot { SessionId = "main", State = AgentDisplayState.Done, UpdatedAt = now };
-        var receipts = new Dictionary<string, ReadReceipt?> { [row.SessionId] = new("read", false) };
+        var receipts = new Dictionary<string, ReadReceipt?> { [row.ConversationKey] = new("read", false) };
         var selection = new SessionSelection();
         var questions = new Dictionary<string, string[]>();
         Assert.Empty(selection.Select([row], settings, questions, now, receipts));
         Assert.Single(selection.Candidates([row], settings.CodexHomePath));
-        receipts[row.SessionId] = new("new-message", true);
+        receipts[row.ConversationKey] = new("new-message", true);
         Assert.Empty(selection.Select([row], settings, questions, now.AddDays(2), receipts));
         row.UpdatedAt = now.AddDays(2);
         Assert.Single(selection.Select([row], settings, questions, now.AddDays(2), receipts));
-        receipts[row.SessionId] = new("read-again", false);
+        receipts[row.ConversationKey] = new("read-again", false);
         Assert.Empty(selection.Select([row], settings, questions, now.AddDays(2), receipts));
     }
 
@@ -78,9 +78,9 @@ public sealed class SessionSelectionTests
     {
         var now = DateTimeOffset.UtcNow;
         var row = new AgentStatusSnapshot { SessionId = "main", State = state, WaitingOnApproval = approval, UpdatedAt = now };
-        var receipts = new Dictionary<string, ReadReceipt?> { [row.SessionId] = new("read", false) };
+        var receipts = new Dictionary<string, ReadReceipt?> { [row.ConversationKey] = new("read", false) };
         var questions = new Dictionary<string, string[]>();
-        if (question) questions[row.SessionId] = ["Choose an option"];
+        if (question) questions[row.ConversationKey] = ["Choose an option"];
         var selection = new SessionSelection();
         Assert.Single(selection.Select([row], new(), questions, now, receipts));
         row.State = AgentDisplayState.Done;
@@ -98,7 +98,7 @@ public sealed class SessionSelectionTests
         var now = DateTimeOffset.UtcNow;
         var rows = Enumerable.Range(0, 8).Select(i => new AgentStatusSnapshot {
             SessionId = i.ToString(), State = AgentDisplayState.Done, UpdatedAt = now }).ToList();
-        var receipts = rows.ToDictionary(r => r.SessionId, r => (ReadReceipt?)new ReadReceipt("unread", true));
+        var receipts = rows.ToDictionary(r => r.ConversationKey, r => (ReadReceipt?)new ReadReceipt("unread", true));
         Assert.Equal(5, new SessionSelection().Select(rows, new(), new Dictionary<string, string[]>(), now, receipts).Count);
         receipts.Clear();
         Assert.Equal(5, new SessionSelection().Select(rows, new(), new Dictionary<string, string[]>(), now, receipts).Count);

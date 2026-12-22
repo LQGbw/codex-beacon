@@ -2,13 +2,29 @@
 
 [English](README.en.md) · [版本日志](CHANGELOG.md)
 
+## Antigravity 接入（Windows 原生版 2.3.0，预览）
+
+启动时读取本机 Antigravity 桌面端的主对话，之后每轮检查间隔约 3 秒；无需等新钩子就能显示已有对话的真实标题和运行／空闲状态。列表以 `C` / `A` 区分来源，内部使用“来源 + 完整会话 ID”，避免与 Codex 串号。沿用近 24 小时范围，空闲和结束记录合计最多 5 条，子对话和已归档记录不加入。
+
+需要更细的工具状态和待回答提醒时，运行便携包内的 `Enable-Antigravity.cmd`。它注册当前用户 `.gemini/config/hooks.json` 中独立命名的观察钩子，保留其他配置，变更已有配置前备份。钩子只返回 `{}`，不会代替用户批准或回答。安装目录移动后需重新运行该脚本。
+
+| 能力 | 当前范围 |
+|---|---|
+| 对话标题、运行／空闲状态 | 已在本机 Antigravity 2.41.1 上读取验证；依赖本地桌面端接口，不保证其他版本或 IDE 形态兼容。 |
+| 待回答问题与数字角标 | 已实现 `ask_question` 钩子处理并通过模拟事件测试；真实用户提问事件尚未端到端验证。 |
+| 项目名 | 有钩子工作目录时显示项目名；仅有实时接口时显示 Antigravity，不猜测项目。 |
+| 本轮耗时 | 仅有实时接口时不显示，因为接口不能提供准确的本轮开始时间。 |
+| 精准跳转、已读同步、直接审批、回复预览 | Antigravity 尚不支持；需回 Antigravity 操作。Codex 原有功能保留。 |
+
+仅通过本机回环接口读取会话；连接令牌只在内存中使用，不写入状态或日志。读取失败时不会把失败解释为“已完成”，已有钩子记录仍可能保留到过期，因此界面不是后台进程存活证明。此接入不包含在 Python／Mac 2.2.5 中。
+
 Codex Beacon 是 Windows 和 macOS 上的 Codex 桌面会话助手。同时开着多个对话时，看一眼悬浮条，就能知道哪个项目还在运行、哪个在等你处理。单击悬浮条打开会话列表，可查看最近回复、跟踪待回答问题和审批请求，再用右侧箭头跳回对应对话。
 
 ## 版本与下载
 
 | 版本 | 平台 | 功能与下载 |
 |---|---|---|
-| **Windows 原生版 2.2.9** | Windows x64，WPF | 保留紧凑悬浮条；新增已读同步、已读收起，修复旧未读导致列表增加。[下载便携包](https://github.com/LQGbw/codex-beacon/releases/download/windows-v2.2.9/CodexBeacon-Windows-Native-x64.zip) · [源码与说明](windows-native/README.md) |
+| **Windows 原生版 2.3.0** | Windows x64，WPF | 保留紧凑悬浮条与 Codex 已读管理；新增 Antigravity 状态接入预览。[下载便携包](https://github.com/LQGbw/codex-beacon/releases/download/windows-v2.3.0/CodexBeacon-Windows-Native-x64.zip) · [源码与说明](windows-native/README.md) |
 | Python 跨平台版 2.2.5 | Windows、Mac Apple Silicon / Intel | 会话状态、跳转、审批和回复预览；尚未移植已读同步。[版本下载](https://github.com/LQGbw/codex-beacon/releases/tag/v2.2.5) |
 
 原生版完整解压后，退出旧会话灯，首次运行 `Install.cmd`，以后运行 `Start.cmd`。内置 .NET 运行时，无需安装开发环境。原生版源码在 `windows-native/`，仓库根目录的安装脚本仍对应 Python 版。

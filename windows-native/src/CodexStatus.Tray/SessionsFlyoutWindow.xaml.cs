@@ -32,25 +32,25 @@ public partial class SessionsFlyoutWindow : Window
         var settings = _settings;
         var next = status.Sessions
             .OrderByDescending(static session => session.State == AgentDisplayState.WaitingForApproval || session.WaitingOnApproval)
-            .ThenByDescending(session => questions.ContainsKey(session.SessionId))
+            .ThenByDescending(session => questions.ContainsKey(session.ConversationKey))
             .ThenByDescending(static session => session.UpdatedAt)
-            .Select(session => new SessionRow(session.SessionId, session.WaitingOnApproval || session.State == AgentDisplayState.WaitingForApproval,
+            .Select(session => new SessionRow(session.SessionId, session.Provider, session.WaitingOnApproval || session.State == AgentDisplayState.WaitingForApproval,
                 titles.Label(session),
-                questions.TryGetValue(session.SessionId, out var prompts) ? $"待回答 {prompts.Length}" : SessionDisplay.Name(SessionDisplay.State(session, settings)),
+                questions.TryGetValue(session.ConversationKey, out var prompts) ? $"待回答 {prompts.Length}" : SessionDisplay.Name(SessionDisplay.State(session, settings)),
                 BuildMeta(session, settings),
                 prompts is { Length: > 0 } ? string.Join(" · ", prompts) : Preview(session, settings),
                 session.PayloadFields?.GetValueOrDefault("last_assistant_message") ?? "",
                 BuildPayload(session)))
             .ToList();
         // Keep existing rows and expanded replies when only read receipts or elapsed time change.
-        static object Key(SessionRow row) => (row.SessionId, row.Waiting, row.Label,
+        static object Key(SessionRow row) => (row.ConversationKey, row.Waiting, row.Label,
             row.State, row.Detail, row.Reply, row.Payload);
         if (!_rows.Select(Key).SequenceEqual(next.Select(Key)))
         {
             _rows = next;
             SessionsList.ItemsSource = _rows;
         }
-        foreach (var row in _rows) row.SetReceipt(receipts.GetValueOrDefault(row.SessionId));
+        foreach (var row in _rows) row.SetReceipt(receipts.GetValueOrDefault(row.ConversationKey));
     }
 
     private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -85,7 +85,7 @@ public partial class SessionsFlyoutWindow : Window
     {
         var parts = new List<string>();
         parts.Add($"更新于 {session.UpdatedAt.ToLocalTime():MM-dd HH:mm}");
-        if (settings.ShowElapsedTime)
+        if (settings.ShowElapsedTime && session.Backend != "live-api")
         {
             parts.Add("本轮耗时 " + FormatElapsed(session));
         }
@@ -151,13 +151,18 @@ public partial class SessionsFlyoutWindow : Window
         finally { row.SetBusy(false); }
     }
 
-    public sealed record SessionRow(string SessionId, bool Waiting, string Label, string State, string Meta,
+    public sealed record SessionRow(string SessionId, string Provider, bool Waiting, string Label, string State, string Meta,
         string Detail, string Reply, string Payload) : System.ComponentModel.INotifyPropertyChanged
     {
-        public bool CanOpen => Guid.TryParseExact(SessionId, "D", out _);
+        public string ConversationKey => Provider + ":" + SessionId;
+        public string ProviderMark => Provider == "antigravity" ? "A" : "C";
+        public string ProviderName => Provider == "antigravity" ? "Antigravity" : "Codex";
+        public string OpenTooltip => Provider == "antigravity" ? "请在 Antigravity 中查看此对话，精准跳转尚未接入" : "打开对话";
+        public Visibility ReadActionVisibility => Provider == "codex" ? Visibility.Visible : Visibility.Collapsed;
+        public bool CanOpen => Provider == "codex" && Guid.TryParseExact(SessionId, "D", out _);
         public ReadReceipt? Receipt { get; private set; }
         private bool _busy;
-        public bool IsUnread => Receipt?.Unread == true;
+        public bool IsUnread => Provider == "codex" && Receipt?.Unread == true;
         public bool CanMarkRead => IsUnread && !_busy;
         public void SetBusy(bool busy)
         {

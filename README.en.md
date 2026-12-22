@@ -2,13 +2,23 @@
 
 [简体中文](README.md) · [Changelog](CHANGELOG.md)
 
+## Antigravity integration (Windows native 2.3.0 preview)
+
+Reads existing main conversations from the local Antigravity desktop service at startup, with approximately three seconds between polling passes. Shows actual titles and running/idle states without waiting for new hooks. C/A source badges and provider-qualified conversation IDs keep Codex and Antigravity separate. The 24-hour window and shared five-record inactive limit remain; archived and child conversations are excluded.
+
+Run `Enable-Antigravity.cmd` in the portable package to enable finer tool states and question reminders. This adds a named observer to `.gemini/config/hooks.json`, preserves other configuration and backs up an existing configuration before changes. The hook returns `{}` and never approves or answers on your behalf. Run it again if you move the installation.
+
+Live listing was verified locally with Antigravity desktop 2.41.1. Question hooks have simulated-event coverage but have not been verified end to end with a real question. Exact conversation links, read-state synchronization, direct approvals and reply previews are not implemented for Antigravity. Return to Antigravity for those actions; existing Codex features remain. Project names require hook working-directory data. Live-only rows omit elapsed time because the API does not supply a reliable turn start time.
+
+The client only contacts the local loopback service; connection tokens remain in memory and are not written to state or logs. A read failure is not treated as completion. Existing hook records may remain until they expire, so the display is not proof that a background process is alive. Other Antigravity versions and IDE variants are not verified. Python/macOS 2.2.5 does not include this integration.
+
 Codex Beacon is a desktop session assistant for OpenAI Codex on Windows and macOS. When several conversations are open, the floating status bar shows which project is running and how many items need your attention. Open the session list to read recent replies, check pending questions and approval requests, or jump back to a conversation. The list is also available from the Windows system tray or macOS menu bar.
 
 ## Versions and downloads
 
 | Version | Platform | Features and download |
 |---|---|---|
-| **Windows native 2.2.9** | Windows x64, WPF | Compact floating UI, Codex read-state synchronization and automatic hiding of read completions. Fixes old unread conversations reappearing. [Portable ZIP](https://github.com/LQGbw/codex-beacon/releases/download/windows-v2.2.9/CodexBeacon-Windows-Native-x64.zip) · [Source and instructions](windows-native/README.en.md) |
+| **Windows native 2.3.0** | Windows x64, WPF | Compact UI and Codex read-state management, plus preview Antigravity status monitoring. [Portable ZIP](https://github.com/LQGbw/codex-beacon/releases/download/windows-v2.3.0/CodexBeacon-Windows-Native-x64.zip) · [Source and instructions](windows-native/README.en.md) |
 | Python cross-platform 2.2.5 | Windows, macOS Apple Silicon / Intel | Status, conversation links, approvals and reply previews. Read-state synchronization has not been ported. [Release](https://github.com/LQGbw/codex-beacon/releases/tag/v2.2.5) |
 
 Extract the native ZIP, exit the old tray, then run `Install.cmd` once and `Start.cmd` for later launches. The .NET runtime is included. Native source lives in `windows-native/`; root-level setup scripts still launch the Python implementation.

@@ -18,5 +18,7 @@ public enum AgentDisplayState
     ProcessingResult,
     Done,
     Failed,
-    Stale
+    Stale,
+    WaitingForInput,
+    Running
 }
