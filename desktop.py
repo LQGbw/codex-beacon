@@ -16,8 +16,9 @@ from PIL import Image, ImageDraw
 import beacon
 from questions import Inbox
 from activity import Activity, merge
-from session_list import SessionList
+from session_list import SessionList, conversation_key, available_actions
 from read_state import ReadStateMonitor
+import antigravity
 
 if sys.platform == "win32":
     try:
@@ -95,6 +96,7 @@ class Desktop:
         self.session_list = SessionList(beacon.HOME)
         self.receipts, self.read_busy = {}, set()
         self.read_monitor = ReadStateMonitor(beacon.HOME)
+        self.antigravity = antigravity.Monitor(beacon.DATA)
         self.activity = Activity(beacon.HOME)
         self.inbox = Inbox(beacon.HOME)
         self.names, self.rows = {}, []
@@ -109,11 +111,11 @@ class Desktop:
         self.canvas.bind("<B1-Motion>", self.drag)
         self.canvas.bind("<ButtonRelease-1>", self.release)
         self.menu = tk.Menu(r, tearoff=False)
-        for title, fn in [("打开会话列表", self.show_panel), ("隐藏悬浮条", self.hide), ("设置外观", self.settings), ("退出会话灯", self.quit)]:
+        for title, fn in [("打开会话列表", self.show_panel), ("隐藏悬浮条", self.hide), ("启用 Antigravity 提醒", self.enable_antigravity), ("设置外观", self.settings), ("退出会话灯", self.quit)]:
             self.menu.add_command(label=title, command=fn)
         self.canvas.bind("<Button-3>", lambda e:self.menu.tk_popup(e.x_root,e.y_root))
         entries = [("打开会话列表", self.show_panel), ("显示悬浮条", self.show),
-                   ("隐藏悬浮条", self.hide), ("设置外观", self.settings), ("退出会话灯", self.quit)]
+                   ("隐藏悬浮条", self.hide), ("启用 Antigravity 提醒", self.enable_antigravity), ("设置外观", self.settings), ("退出会话灯", self.quit)]
         if sys.platform == "darwin":
             from mac_menu import MacMenu
             self.canvas.bind("<Button-2>", lambda e:self.menu.tk_popup(e.x_root,e.y_root))
@@ -176,8 +178,16 @@ class Desktop:
 
     def quit(self):
         self.read_monitor.close()
+        self.antigravity.close()
         self.tray.stop()
         self.root.destroy()
+
+    def enable_antigravity(self):
+        try:
+            antigravity.install_hook(beacon.SCRIPT)
+            messagebox.showinfo("会话灯 · Antigravity", "提醒钩子已启用。请在 Antigravity 继续或新开对话。\n问题与批准仍需回 Antigravity 处理。", parent=self.root)
+        except (OSError, ValueError):
+            messagebox.showerror("会话灯 · Antigravity", "无法安装提醒钩子，请检查 ~/.gemini/config/hooks.json 的格式与写入权限。", parent=self.root)
 
     def mark_read(self, sid):
         value = self.receipts.get(sid)
@@ -238,9 +248,10 @@ class Desktop:
                 r["project"]=Path(r["cwd"]).name or "Codex"
             # Include hidden tracked main conversations in background read-state checks.
             self.read_monitor.track(r["id"] for r in self.rows if self.session_list.is_main(r))
+            self.rows.extend(self.antigravity.rows)
             self.rows = self.session_list.select(self.rows, receipts=self.receipts)
             self.draw()
-            key=(self.pref.get("full"),[(r["id"],r["updated"],r["title"],r["questions"],r["unread"],r["id"] in self.read_busy) for r in self.rows])
+            key=(self.pref.get("full"),[(conversation_key(r),r["updated"],r["title"],r["questions"],r["unread"],r["id"] in self.read_busy) for r in self.rows])
             if self.panel is not None and self.panel.winfo_exists() and self.panel_key!=key:
                 self.populate()
             self.panel_key=key
@@ -255,6 +266,8 @@ class Desktop:
         if row:
             name=row["title"]
             label=row["project"]+(" · "+name[:3]+("…" if len(name)>3 else "") if name else "")
+            if row.get("provider") == "antigravity":
+                label = "A · " + label
             seconds=int(max(0,(row["updated"] if state in ("已完成","已中断") else time.time())-row["started"]))
             text=f"{label} | {state}"
             if row["started"]:
@@ -389,7 +402,7 @@ class Desktop:
             middle = y+px(16)
             right = inner-px(4)
             for symbol, callback in [("↗", open_thread), ("✓", self.review), ("✉", self.mark_read)]:
-                if symbol == "✓" and row["state"] != "等待批准":
+                if symbol not in available_actions(row):
                     continue
                 if symbol == "✉" and (row.get("unread") is not True or sid in self.read_busy):
                     continue
@@ -400,7 +413,8 @@ class Desktop:
                 right -= px(27)
             state = f"待回答 {len(row['questions'])}" if row["questions"] else row["state"]
             body.create_text(right-px(2),middle,anchor="e",text=state,fill="#9dddc8",font=font)
-            title = " · ".join(filter(None,[row["project"],row["title"]]))
+            source = "A" if row.get("provider") == "antigravity" else "C"
+            title = source + " · " + " · ".join(filter(None,[row["project"],row["title"]]))
             left = px(7)
             if row.get("unread") is True:
                 body.create_oval(left,middle-px(3),left+px(6),middle+px(3),fill="#3986ff",outline="")
@@ -409,6 +423,8 @@ class Desktop:
             y += px(32)
             if full:
                 detail = "\n".join(row["questions"]) or row["reply"] or row["cwd"]
+                if row.get("provider") == "antigravity":
+                    detail = (detail + "\n" if detail else "") + "请回 Antigravity 回答或审批；暂不支持精准跳转和已读同步。"
                 if detail:
                     item = body.create_text(px(8),y,anchor="nw",width=inner-px(16),
                                             text=detail,fill="#cfd3d8",font=font)

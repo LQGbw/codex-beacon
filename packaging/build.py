@@ -38,8 +38,8 @@ else:
     plist = contents / "Info.plist"
     with plist.open("rb") as f:
         info = plistlib.load(f)
-    info.update(CFBundleName="Codex Beacon", CFBundleShortVersionString="2.3.1",
-                CFBundleVersion="231", LSUIElement=True)
+    info.update(CFBundleName="Codex Beacon", CFBundleShortVersionString="2.4.0",
+                CFBundleVersion="240", LSUIElement=True)
     with plist.open("wb") as f:
         plistlib.dump(info, f)
     run("codesign", "--force", "--sign", "-", str(contents.parent))
@@ -47,7 +47,7 @@ else:
     (stage / "Applications").symlink_to("/Applications")
 
 with tempfile.TemporaryDirectory(prefix="Beacon packaged QA ") as temp:
-    env = {**os.environ, "CODEX_HOME": temp}
+    env = {**os.environ, "CODEX_HOME": temp, "BEACON_ANTIGRAVITY_HOME":str(Path(temp)/"gemini")}
     run(exe, "install", env=env)
     config = json.loads((Path(temp) / "hooks.json").read_text(encoding="utf8"))
     cmd = config["hooks"]["Stop"][-1]["hooks"][0]["command"]
@@ -55,6 +55,18 @@ with tempfile.TemporaryDirectory(prefix="Beacon packaged QA ") as temp:
     subprocess.run(cmd, check=True, shell=True, env=env, input=json.dumps(event), text=True, timeout=30)
     with closing(sqlite3.connect(Path(temp) / "beacon/sessions.db")) as db:
         assert db.execute("select state from sessions").fetchone() == ("已完成",)
+    run(exe, "smoke", env=env, timeout=45)
+    run(exe, "install-antigravity", env=env, timeout=30)
+    config = json.loads((Path(temp)/"gemini/config/hooks.json").read_text(encoding="utf8"))
+    cmd = config["codex-beacon-antigravity"]["PreToolUse"][0]["hooks"][0]["command"]
+    event = {"hookEventName":"PreToolUse", "conversationId":"11111111-1111-4111-8111-111111111111",
+             "toolCall":{"id":"q1", "name":"ask_question", "args":{"questions":[{"question":"Confirm?"}]}}}
+    response = subprocess.run(cmd, check=True, shell=True, env=env, input=json.dumps(event),
+                              text=True, capture_output=True, timeout=30)
+    assert response.stdout.strip() == "{}", response.stderr
+    with closing(sqlite3.connect(Path(temp)/"beacon/antigravity.db")) as db:
+        row = json.loads(db.execute("select payload from sessions").fetchone()[0])
+        assert row["questions"] == ["Confirm?"] and row["state"] == "等待你回答"
     run(exe, "smoke", env=env, timeout=45)
 if WIN:
     compiler = Path(os.environ["ProgramFiles(x86)"]) / "Inno Setup 6" / "ISCC.exe"

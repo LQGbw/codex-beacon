@@ -60,7 +60,7 @@ class ReadStateClient:
             creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
         threading.Thread(target=self._receive, daemon=True).start()
         try:
-            self.call("initialize", {"clientInfo": {"name": "codex_beacon", "version": "2.3.1"},
+            self.call("initialize", {"clientInfo": {"name": "codex_beacon", "version": "2.4.0"},
                                      "capabilities": {"experimentalApi": True}})
             self._send({"method": "initialized", "params": {}})
         except Exception:

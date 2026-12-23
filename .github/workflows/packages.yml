@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install -r requirements.txt "pyinstaller>=6.14,<7"
-      - run: python -m unittest -v test_beacon test_activity test_session_list test_read_state
+      - run: python -m unittest -v test_beacon test_activity test_session_list test_read_state test_antigravity
       - run: python packaging/build.py
       - uses: actions/upload-artifact@v4
         with:
@@ -48,4 +48,4 @@ jobs:
           test -s CodexBeacon-macOS-arm64.dmg
           test -s CodexBeacon-macOS-x64.dmg
           sha256sum *.exe *.dmg > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Codex Beacon $GITHUB_REF_NAME · Mac read-state sync" --notes-file ../packaging/RELEASE.md *.exe *.dmg SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Codex Beacon $GITHUB_REF_NAME · Mac Antigravity preview" --notes-file ../packaging/RELEASE.md *.exe *.dmg SHA256SUMS.txt

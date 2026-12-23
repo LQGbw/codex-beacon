@@ -2,21 +2,21 @@
 
 [English](README.en.md) · [版本日志](CHANGELOG.md)
 
-## Antigravity 接入（Windows 原生版 2.3.0，预览）
+## Antigravity 接入（Windows 原生版 2.3.0／Mac 与 Python 版 2.4.0，预览）
 
 启动时读取本机 Antigravity 桌面端的主对话，之后每轮检查间隔约 3 秒；无需等新钩子就能显示已有对话的真实标题和运行／空闲状态。列表以 `C` / `A` 区分来源，内部使用“来源 + 完整会话 ID”，避免与 Codex 串号。沿用近 24 小时范围，空闲和结束记录合计最多 5 条，子对话和已归档记录不加入。
 
-需要更细的工具状态和待回答提醒时，运行便携包内的 `Enable-Antigravity.cmd`。它注册当前用户 `.gemini/config/hooks.json` 中独立命名的观察钩子，保留其他配置，变更已有配置前备份。钩子只返回 `{}`，不会代替用户批准或回答。安装目录移动后需重新运行该脚本。
+Mac／Python 版需要更细的工具状态和待回答提醒时，在菜单栏或悬浮条右键菜单选择 **「启用 Antigravity 提醒」**；Windows 原生版运行便携包内的 `Enable-Antigravity.cmd`。它注册当前用户 `.gemini/config/hooks.json` 中独立命名的观察钩子，保留其他配置，变更已有配置前备份。钩子只返回 `{}`，不会代替用户批准或回答。安装目录移动后需重新启用提醒。Mac 从源码安装后也可执行 `python beacon.py install-antigravity`。
 
 | 能力 | 当前范围 |
 |---|---|
-| 对话标题、运行／空闲状态 | 已在本机 Antigravity 2.41.1 上读取验证；依赖本地桌面端接口，不保证其他版本或 IDE 形态兼容。 |
+| 对话标题、运行／空闲状态 | 新 Python 模块已连接 Windows 上的真实 Antigravity 2.41.1 验证；Mac 端覆盖模拟接口、界面和打包检查，真实 Mac Antigravity 端到端联动尚需用户环境验证。依赖桌面端接口，不保证 IDE 形态兼容。 |
 | 待回答问题与数字角标 | 已实现 `ask_question` 钩子处理并通过模拟事件测试；真实用户提问事件尚未端到端验证。 |
 | 项目名 | 有钩子工作目录时显示项目名；仅有实时接口时显示 Antigravity，不猜测项目。 |
 | 本轮耗时 | 仅有实时接口时不显示，因为接口不能提供准确的本轮开始时间。 |
 | 精准跳转、已读同步、直接审批、回复预览 | Antigravity 尚不支持；需回 Antigravity 操作。Codex 原有功能保留。 |
 
-仅通过本机回环接口读取会话；连接令牌只在内存中使用，不写入状态或日志。读取失败时不会把失败解释为“已完成”，已有钩子记录仍可能保留到过期，因此界面不是后台进程存活证明。此接入不包含在 Python／Mac 2.3.1 中。
+仅通过本机回环接口读取会话；连接令牌只在内存中使用，不写入状态或日志。读取失败时不会把失败解释为“已完成”，已有钩子记录仍可能保留到过期，因此界面不是后台进程存活证明。Mac 与 Python 版从 2.4.0 开始提供同等范围的接入。默认发现 `~/.gemini/antigravity/daemon/hub_*.json`；自定义数据目录可设置 `BEACON_ANTIGRAVITY_HOME` 指向 `.gemini` 根目录。
 
 Codex Beacon 是 Windows 和 macOS 上的 Codex 桌面会话助手。同时开着多个对话时，看一眼悬浮条，就能知道哪个项目还在运行、哪个在等你处理。单击悬浮条打开会话列表，可查看最近回复、跟踪待回答问题和审批请求，再用右侧箭头跳回对应对话。
 
@@ -25,7 +25,7 @@ Codex Beacon 是 Windows 和 macOS 上的 Codex 桌面会话助手。同时开�
 | 版本 | 平台 | 功能与下载 |
 |---|---|---|
 | **Windows 原生版 2.3.0** | Windows x64，WPF | 保留紧凑悬浮条与 Codex 已读管理；新增 Antigravity 状态接入预览。[下载便携包](https://github.com/LQGbw/codex-beacon/releases/download/windows-v2.3.0/CodexBeacon-Windows-Native-x64.zip) · [源码与说明](windows-native/README.md) |
-| Python 跨平台版 2.3.1 | Windows、Mac Apple Silicon / Intel | 会话状态、跳转、审批入口、回复预览，以及 Codex 已读同步和自动收起。[版本下载](https://github.com/LQGbw/codex-beacon/releases/tag/v2.3.1) |
+| Python 跨平台版 2.4.0 | Windows、Mac Apple Silicon / Intel | 会话状态、跳转、审批入口、回复预览，Codex 已读同步和自动收起，以及 Antigravity 状态接入预览。[版本下载](https://github.com/LQGbw/codex-beacon/releases/tag/v2.4.0) |
 
 原生版完整解压后，退出旧会话灯，首次运行 `Install.cmd`，以后运行 `Start.cmd`。内置 .NET 运行时，无需安装开发环境。原生版源码在 `windows-native/`，仓库根目录的安装脚本仍对应 Python 版。
 
@@ -37,13 +37,13 @@ Mac Apple Silicon 和 Intel 版新增与 Codex 同步的未读蓝点、右侧信
 
 需要本机 Codex 支持 `thread/readState/update` 实验接口。不支持或暂时断开时，保留有限近期列表，不把未知当成已读。点击时使用 revision 校验；若对话已经更新，等待刷新后重新点击，程序不会盲目重试写入。程序优先查找 `/Applications` 或 `~/Applications` 中的 Codex／ChatGPT 应用内置运行程序，也支持 `BEACON_CODEX_PATH` 指定路径。
 
-退出旧会话灯后，用新的 `.dmg` 替换应用并启动；原有本地设置和会话记录保留，旧“历史”设置不再生效。源码安装也可重新运行 `Install.command`，已修复状态模块漏拷贝。macOS 界面继续使用自身实现，功能同步不代表与 WPF 像素一致。Antigravity 尚未移植。
+退出旧会话灯后，用新的 `.dmg` 替换应用并启动；原有本地设置和会话记录保留，旧“历史”设置不再生效。源码安装也可重新运行 `Install.command`，已修复状态模块漏拷贝。macOS 界面继续使用自身实现，功能同步不代表与 WPF 像素一致。Antigravity 状态能力从 2.4.0 开始接入，范围与 Windows 原生版预览保持一致。
 
 自动测试覆盖 RPC 编码、版本冲突、列表规则和 Mac 界面／安装检查；真实 Mac 上与已登录 Codex 的端到端已读联动仍需用户环境验证。
 
 ## Python 跨平台版下载安装
 
-[Windows x64 (.exe)](https://github.com/LQGbw/codex-beacon/releases/download/v2.3.1/CodexBeacon-Windows-x64-Setup.exe) · [Mac Apple Silicon (.dmg)](https://github.com/LQGbw/codex-beacon/releases/download/v2.3.1/CodexBeacon-macOS-arm64.dmg) · [Mac Intel (.dmg)](https://github.com/LQGbw/codex-beacon/releases/download/v2.3.1/CodexBeacon-macOS-x64.dmg)
+[Windows x64 (.exe)](https://github.com/LQGbw/codex-beacon/releases/download/v2.4.0/CodexBeacon-Windows-x64-Setup.exe) · [Mac Apple Silicon (.dmg)](https://github.com/LQGbw/codex-beacon/releases/download/v2.4.0/CodexBeacon-macOS-arm64.dmg) · [Mac Intel (.dmg)](https://github.com/LQGbw/codex-beacon/releases/download/v2.4.0/CodexBeacon-macOS-x64.dmg)
 
 安装包内置 Python。Windows 双击安装程序。Mac 请按芯片选择版本，打开磁盘映像，把 Codex Beacon 拖入「应用程序」后启动。首次启动会注册钩子，新开一个 Codex 会话即可查看状态。安装包未使用商业代码签名，Mac 版未经 Apple 公证。
 

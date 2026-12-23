@@ -154,9 +154,20 @@ def hook():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["install", "hook", "start", "smoke", "unregister"], default="start", nargs="?")
+    parser.add_argument("action", choices=["install", "hook", "start", "smoke", "unregister", "install-antigravity", "antigravity-hook"], default="start", nargs="?")
     action = parser.parse_args().action
-    if action == "install":
+    if action == "antigravity-hook":
+        try:
+            import antigravity
+            antigravity.record(json.load(sys.stdin), DATA)
+        except Exception:
+            pass  # Observation must never interfere with Antigravity's execution.
+        finally:
+            print("{}", flush=True)
+    elif action == "install-antigravity":
+        import antigravity
+        antigravity.install_hook(SCRIPT)
+    elif action == "install":
         install()
     elif action == "smoke":
         from desktop import Desktop

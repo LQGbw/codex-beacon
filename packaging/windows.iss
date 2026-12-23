@@ -1,7 +1,7 @@
 [Setup]
 AppId=io.github.lqgbw.codexbeacon
 AppName=Codex Beacon
-AppVersion=2.3.1
+AppVersion=2.4.0
 DefaultDirName={localappdata}\Programs\Codex Beacon
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible

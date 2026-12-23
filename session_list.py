@@ -7,12 +7,24 @@ DAY = 24 * 60 * 60
 FINISHED = {"已完成", "已中断", "失败"}
 
 
+def conversation_key(row):
+    return row.get("provider", "codex"), row["id"]
+
+
+def available_actions(row):
+    if row.get("provider", "codex") != "codex":
+        return ()
+    return ("↗",) + (("✓",) if row["state"] == "等待批准" else ()) + (("✉",) if row.get("unread") is True else ())
+
+
 class SessionList:
     def __init__(self, home):
         self.root = (home / "sessions").resolve()
         self.sources = {}
 
     def is_main(self, row):
+        if row.get("provider") == "antigravity":
+            return True
         filename = row.get("transcript")
         if not filename:
             return True
@@ -45,16 +57,18 @@ class SessionList:
                 row.update(state="长时间未更新", questions=[])
             if expired:
                 continue
-            previous = unique.get(row["id"])
+            key = conversation_key(row)
+            previous = unique.get(key)
             if previous is None or row["updated"] > previous["updated"]:
-                unique[row["id"]] = row
+                unique[key] = row
         ordered = sorted(unique.values(), key=lambda r: r["updated"], reverse=True)
         completed = 0
         selected = []
         for row in ordered:
-            value = (receipts or {}).get(row["id"])
+            value = (receipts or {}).get(row["id"]) if row.get("provider", "codex") == "codex" else None
             row["unread"] = value.get("unread") if value else None
-            finished = row["state"] in FINISHED and not row.get("questions")
+            finished = (row["state"] in FINISHED or
+                        (row.get("provider") == "antigravity" and row["state"] == "空闲")) and not row.get("questions")
             if finished and row["unread"] is False:
                 continue
             if finished:
@@ -63,4 +77,4 @@ class SessionList:
                 selected.append(row)
         ordered = selected
         return sorted(ordered, key=lambda r: (r["state"] == "等待批准", bool(r.get("questions")),
-                      r["state"] not in FINISHED | {"长时间未更新"}, r["updated"]), reverse=True)
+                      r["state"] not in FINISHED | {"长时间未更新", "空闲"}, r["updated"]), reverse=True)

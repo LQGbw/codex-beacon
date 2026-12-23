@@ -1,5 +1,16 @@
 # Codex Beacon · 版本迭代日志
 
+## Python／Mac 2.4.0 · Antigravity 状态接入预览
+
+- Mac Apple Silicon、Intel 和共享 Python Windows 实现接入 Antigravity 本地实时会话读取，启动恢复标题与运行／空闲状态，每轮检查间隔约 3 秒。
+- 列表用 C/A 区分应用，按来源＋完整会话 ID 去重；Codex 已读回执和操作不会用于 Antigravity。
+- 新增菜单「启用 Antigravity 提醒」，注册独立命名的观察钩子；保留其他配置，变更前备份，输出始终为 `{}`。
+- 跟踪工具事件和 ask_question 待回答问题；对应工具结束或新完成状态清除提醒，旧实时查询不会覆盖新问题。
+- 保留近 24 小时、最多 5 条完成／空闲记录；有问题的近期会话继续显示。实时接口无法给出准确耗时时不显示耗时。
+- 精准跳转、已读同步、直接审批和回复预览尚不支持 Antigravity，与 Windows 原生版接入范围一致。
+- 新增跨来源冲突、分页接口、钩子调用、配置保留和状态合并测试；Mac 安装包增加实际二进制钩子检查。
+- Python 客户端已与 Windows 上真实 Antigravity 2.41.1 互通。真实 Mac 上的 Antigravity 端到端状态／提问联动尚需用户环境验证。
+
 ## Python／Mac 2.3.1 · Codex 已读管理同步
 
 - Mac Apple Silicon、Intel 及共享 Python Windows 实现新增 Codex 未读蓝点、标记已读和已读完成自动收起。

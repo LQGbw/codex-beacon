@@ -5,6 +5,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import uuid
 from pathlib import Path
@@ -45,6 +46,18 @@ class MacIntegration(unittest.TestCase):
                         mark.assert_called_once_with(row["id"], "test-revision")
                     labels = [view.menu.entrycget(i, "label") for i in range(view.menu.index("end")+1)]
                     self.assertFalse(any("历史" in label for label in labels))
+                    self.assertIn("启用 Antigravity 提醒", labels)
+                    view.antigravity.close()
+                    view.antigravity.thread.join(3)
+                    agrow = {**row, "provider":"antigravity", "state":"等待你回答",
+                             "questions":["请确认"], "updated":time.time(), "unread":None}
+                    view.antigravity.rows = [agrow]
+                    tracked = []
+                    with patch.object(view.read_monitor, "track", side_effect=lambda ids: tracked.extend(ids)):
+                        view.refresh()
+                        self.assertNotIn(agrow["id"], tracked)
+                    self.assertTrue(any(r.get("provider")=="antigravity" for r in view.rows))
+                    view.populate()
                     view.hide()
                     view.show()
                     self.assertIsNotNone(view.tray.item.button().image())
